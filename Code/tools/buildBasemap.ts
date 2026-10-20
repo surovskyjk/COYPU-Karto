@@ -1,7 +1,8 @@
 // Builds assets/basemap/basemap.json from open data: generalized per level of detail and stored in WGS84
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { BasemapFeature, BasemapLayerKey } from "../src/core/model/types.ts";
 
@@ -114,6 +115,15 @@ function readExisting(): StoredBasemap {
   return JSON.parse(readFileSync(outputPath, "utf8")) as StoredBasemap;
 }
 
+// Czech border polygon as a temporary GeoJSON file, used to clip the approximate starter regions
+async function writeBorderClipFile(): Promise<string> {
+  const source = defaultSources.border as NonNullable<typeof defaultSources.border>;
+  const result = await mapshaper.applyCommands(`-i '${source.filePath}' ${source.commands} -o format=geojson border.json`);
+  const clipPath = join(mkdtempSync(join(tmpdir(), "kartoBasemap")), "border.json");
+  writeFileSync(clipPath, result["border.json"] as string, "utf8");
+  return clipPath;
+}
+
 async function main(): Promise<void> {
   const existing = readExisting();
   const layers = new Map(existing.layers.map((layer) => [layer.key, layer]));
@@ -126,9 +136,10 @@ async function main(): Promise<void> {
       const filePath = resolve(process.cwd(), userFile);
       const preCommands = filterExpression ? `-filter '${filterExpression}'` : "";
       layers.set(key, await buildLayer(key, filePath, preCommands, optionValue("label") ?? userFile.split(/[\\/]/).pop() ?? key, nameField, codeField));
-    } else if (!layers.has(key) && defaultSources[key]) {
+    } else if ((!layers.has(key) || process.argv.includes("--reset-defaults")) && defaultSources[key]) {
       const source = defaultSources[key];
-      layers.set(key, await buildLayer(key, source.filePath, source.commands, source.label, source.nameField, source.codeField));
+      const commands = key === "regions" ? `${source.commands} -clip '${await writeBorderClipFile()}'` : source.commands;
+      layers.set(key, await buildLayer(key, source.filePath, commands, source.label, source.nameField, source.codeField));
     }
   }
   const ordered = (Object.keys(layerSettings) as BasemapLayerKey[]).map((key) => layers.get(key)).filter((layer): layer is StoredLayer => Boolean(layer));

@@ -161,7 +161,7 @@ node src/host/cli.ts export --format html --preset exports/coypuKarto.preset.jso
 
 ## 6. Podkladová mapa
 
-`assets/basemap/basemap.json` obsahuje generalizované vrstvy ve WGS84, každou ve třech úrovních detailu. Dodaná startovní verze obsahuje **státní hranici** (Natural Earth 1:10m) a **orientační hranice krajů** (Natural Earth admin-1). Řeky, dálnice a hranice obcí doplňte z oficiálních nebo otevřených dat:
+`assets/basemap/basemap.json` obsahuje generalizované vrstvy ve WGS84, každou ve třech úrovních detailu. Dodaná startovní verze obsahuje **státní hranici** (Natural Earth 1:10m) a **orientační hranice krajů** (Natural Earth admin-1, oříznuté státní hranicí). Řeky, dálnice a hranice obcí doplňte z oficiálních nebo otevřených dat:
 
 ```
 npm run basemap -- --regions  <kraje.shp|geojson>  --name-field NAZEV --code-field KOD --label "ČÚZK RÚIAN (CC BY 4.0)"

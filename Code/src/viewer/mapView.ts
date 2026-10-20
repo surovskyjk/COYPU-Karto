@@ -58,6 +58,7 @@ export class MapView {
   private readonly scaleBar: HTMLDivElement;
   private readonly northArrow: HTMLDivElement;
   private readonly lodBadge: HTMLDivElement;
+  private readonly emptyNotice: HTMLDivElement;
   private readonly measurer: CachedTextMeasurer;
   private translator: Translator;
   private readonly lodThresholds: LodThresholds;
@@ -93,12 +94,14 @@ export class MapView {
     this.scaleBar = h("div", { className: "kartoScaleBar" });
     this.northArrow = h("div", { className: "kartoNorth", attributes: { "aria-hidden": "true" } });
     this.lodBadge = h("div", { className: "kartoLod" });
+    this.emptyNotice = h("div", { className: "kartoEmpty", text: this.translator.t("noDataMap") });
+    this.emptyNotice.hidden = true;
     const zoomControls = h("div", { className: "kartoZoom" }, [
       h("button", { text: "+", attributes: { type: "button", title: this.translator.t("zoomIn"), "aria-label": this.translator.t("zoomIn") }, onClick: () => this.zoomBy(1.6) }),
       h("button", { text: "−", attributes: { type: "button", title: this.translator.t("zoomOut"), "aria-label": this.translator.t("zoomOut") }, onClick: () => this.zoomBy(1 / 1.6) }),
       h("button", { text: "⤢", attributes: { type: "button", title: this.translator.t("zoomFit"), "aria-label": this.translator.t("zoomFit") }, onClick: () => this.fitAll() }),
     ]);
-    this.root = h("div", { className: "kartoMap", attributes: { tabindex: "0", role: "application", "aria-label": this.translator.t("appSubtitle") } }, [this.canvas, this.overlay as unknown as Node, zoomControls, this.northArrow, this.scaleBar, this.lodBadge, this.hoverCard]);
+    this.root = h("div", { className: "kartoMap", attributes: { tabindex: "0", role: "application", "aria-label": this.translator.t("appSubtitle") } }, [this.canvas, this.overlay as unknown as Node, this.emptyNotice, zoomControls, this.northArrow, this.scaleBar, this.lodBadge, this.hoverCard]);
     container.append(this.root);
     this.measurer = new CachedTextMeasurer(new DomTextMeasurer(options.styleHost, svgStyleRules()));
     this.bindEvents();
@@ -118,6 +121,7 @@ export class MapView {
     this.network = network;
     this.basemap = basemap;
     this.dataVersion += 1;
+    this.emptyNotice.hidden = network.lines.length > 0;
     this.previousPlacement.clear();
     if (shouldFit || this.view.width <= 1) this.fitAll();
     else this.invalidate(true);

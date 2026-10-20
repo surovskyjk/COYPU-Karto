@@ -10,7 +10,7 @@ import { closeExportBrowser, exportPrintJob } from "./exportService.ts";
 import { exportHtmlPreset } from "./htmlExporter.ts";
 import { startHostServer } from "./server.ts";
 
-const heartbeatTimeoutMs = 45000;
+const heartbeatTimeoutMs = 5 * 60 * 1000;
 const argumentsList = process.argv.slice(2);
 const isHeadless = argumentsList.includes("--no-browser");
 const portIndex = argumentsList.indexOf("--port");
