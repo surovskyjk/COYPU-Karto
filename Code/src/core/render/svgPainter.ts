@@ -1,0 +1,128 @@
+// SVG markup of basemap, tracks, station markers, labels and direction arrows, shared by screen overlay and print
+import type { LabelLayout, PlacedMarker, PlacedText } from "../labels/layout.ts";
+import type { Box } from "../labels/collisionGrid.ts";
+import type { Scene } from "./scene.ts";
+import { fontFamily, markerStroke, numericFeatures, palette, textStyles } from "./styles.ts";
+import type { TextStyleKey } from "./styles.ts";
+import { worldToScreen } from "./view.ts";
+import type { ViewState } from "./view.ts";
+
+// Escape text for XML content and attributes
+export function escapeXml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+// Compact number for SVG coordinates
+function n(value: number): string {
+  const rounded = Math.round(value * 10) / 10;
+  return Object.is(rounded, -0) ? "0" : String(rounded);
+}
+
+// SVG path data of screen coordinates
+export function pathData(xs: readonly number[], ys: readonly number[], isClosed: boolean): string {
+  if (xs.length === 0) return "";
+  let data = `M${n(xs[0] as number)} ${n(ys[0] as number)}`;
+  for (let index = 1; index < xs.length; index += 1) data += `L${n(xs[index] as number)} ${n(ys[index] as number)}`;
+  return isClosed ? `${data}Z` : data;
+}
+
+// SVG path data of world coordinates interleaved in one array
+function worldPartData(view: ViewState, part: readonly number[], isClosed: boolean): string {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (let index = 0; index < part.length; index += 2) {
+    const [sx, sy] = worldToScreen(view, part[index] as number, part[index + 1] as number);
+    xs.push(sx);
+    ys.push(sy);
+  }
+  return pathData(xs, ys, isClosed);
+}
+
+// CSS class name of a text style
+export function textClassOf(styleKey: TextStyleKey): string {
+  return `t${styleKey.charAt(0).toUpperCase()}${styleKey.slice(1)}`;
+}
+
+// CSS rules of every text style with its halo painted under the fill, embedded once per SVG document
+export function svgStyleRules(scale = 1): string {
+  const rules = (Object.keys(textStyles) as TextStyleKey[]).map((styleKey) => {
+    const style = textStyles[styleKey];
+    const stretch = style.condensed ? "font-stretch:87.5%;" : "";
+    return `.${textClassOf(styleKey)}{font-family:${fontFamily};font-size:${(style.fontSize * scale).toFixed(2)}px;font-weight:${style.fontWeight};${stretch}fill:${style.fill};stroke:${palette.halo};stroke-width:${(style.haloWidth * scale).toFixed(2)}px;stroke-linejoin:round;paint-order:stroke fill;font-feature-settings:${numericFeatures};font-variant-numeric:tabular-nums lining-nums;dominant-baseline:central}`;
+  });
+  return rules.join("");
+}
+
+// Basemap layers drawn in a fixed cartographic order
+export function basemapSvg(scene: Scene, view: ViewState, frame: Box): string {
+  const parts: string[] = [`<rect x="${n(frame.x0)}" y="${n(frame.y0)}" width="${n(frame.x1 - frame.x0)}" height="${n(frame.y1 - frame.y0)}" fill="${palette.outside}"/>`];
+  const byKey = new Map(scene.basemapLayers.map((entry) => [entry.layer.key, entry]));
+  const border = byKey.get("border");
+  if (border) {
+    const data = border.features.flatMap((feature) => feature.parts.map((part) => worldPartData(view, part, true))).join("");
+    parts.push(`<path d="${data}" fill="${palette.paper}" fill-rule="evenodd" stroke="none"/>`);
+  } else {
+    parts[0] = `<rect x="${n(frame.x0)}" y="${n(frame.y0)}" width="${n(frame.x1 - frame.x0)}" height="${n(frame.y1 - frame.y0)}" fill="${palette.paper}"/>`;
+  }
+  const strokeLayer = (key: string, stroke: string, width: number, dash: string, isClosed: boolean) => {
+    const entry = byKey.get(key as never);
+    if (!entry) return;
+    const data = entry.features.flatMap((feature) => feature.parts.map((part) => worldPartData(view, part, isClosed))).join("");
+    parts.push(`<path d="${data}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ""}/>`);
+  };
+  strokeLayer("municipalities", palette.municipalityBorder, 0.45, "", true);
+  strokeLayer("rivers", palette.river, 1.1, "", false);
+  strokeLayer("regions", palette.regionBorder, 0.8, "4 2.5", true);
+  strokeLayer("highways", palette.highway, 1.4, "", false);
+  if (border) strokeLayer("border", palette.stateBorder, 1.3, "", true);
+  return `<g class="basemap">${parts.join("")}</g>`;
+}
+
+// Track pieces in their scene order, base pieces first so coloured segments sit on top
+export function tracksSvg(layout: LabelLayout, scene: Scene): string {
+  const colorByKey = new Map(scene.tracks.map((track) => [track.key, track]));
+  const parts = layout.screenTracks.map((screenTrack) => {
+    const track = colorByKey.get(screenTrack.key);
+    if (!track) return "";
+    const dash = track.isDashed ? ` stroke-dasharray="${n(track.width * 2.2)} ${n(track.width * 1.6)}"` : "";
+    return `<path d="${pathData(screenTrack.xs, screenTrack.ys, false)}" fill="none" stroke="${track.color}" stroke-width="${n(track.width)}" stroke-linecap="round" stroke-linejoin="round"${dash}/>`;
+  });
+  return `<g class="tracks">${parts.join("")}</g>`;
+}
+
+// One station marker: white disc with a dark ring, pass-through halts as small grey rings
+function markerSvg(marker: PlacedMarker): string {
+  const stroke = marker.kind === "pass" ? palette.passHalt : marker.kind === "os" ? palette.inkSoft : palette.ink;
+  return `<circle cx="${n(marker.x)}" cy="${n(marker.y)}" r="${n(marker.radius)}" fill="${palette.markerFill}" stroke="${stroke}" stroke-width="${markerStroke[marker.kind]}" data-station="${escapeXml(marker.stationId)}"/>`;
+}
+
+// Station markers ordered from the least to the most important
+export function markersSvg(layout: LabelLayout): string {
+  return `<g class="markers">${layout.markers.map(markerSvg).join("")}</g>`;
+}
+
+// Dart shaped direction arrow centred on a point and rotated to the travel direction
+export function arrowSvg(x: number, y: number, angle: number, size: number, fill: string): string {
+  const half = size / 2;
+  const degrees = (angle * 180) / Math.PI;
+  return `<path d="M${n(half)} 0L${n(-half)} ${n(-size * 0.4)}L${n(-half * 0.45)} 0L${n(-half)} ${n(size * 0.4)}Z" transform="translate(${n(x)} ${n(y)}) rotate(${n(degrees)})" fill="${fill}"/>`;
+}
+
+// One label with its halo, arrow and optional leader line
+function textSvg(text: PlacedText): string {
+  const anchor = text.anchor === "start" ? "" : ` text-anchor="${text.anchor}"`;
+  const content = escapeXml(text.text);
+  let markup = "";
+  if (text.leader) markup += `<path d="M${n(text.leader.x0)} ${n(text.leader.y0)}L${n(text.leader.x1)} ${n(text.leader.y1)}" stroke="${palette.inkSoft}" stroke-width="0.6" fill="none"/>`;
+  if (text.arrow) {
+    markup += `<rect x="${n(text.box.x0)}" y="${n(text.box.y0)}" width="${n(text.box.x1 - text.box.x0)}" height="${n(text.box.y1 - text.box.y0)}" rx="1.5" fill="${palette.halo}" fill-opacity="0.82"/>`;
+    markup += arrowSvg(text.arrow.x, text.arrow.y, text.arrow.angle, text.arrow.size, palette.ink);
+  }
+  markup += `<text x="${n(text.textX)}" y="${n(text.textY)}"${anchor} class="${textClassOf(text.styleKey)}">${content}</text>`;
+  return markup;
+}
+
+// All placed labels, travel times first and station names on top
+export function labelsSvg(layout: LabelLayout): string {
+  return `<g class="labels">${layout.texts.map(textSvg).join("")}</g>`;
+}

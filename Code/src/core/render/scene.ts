@@ -1,0 +1,189 @@
+// Builds the world space scene of one state: basemap layers, coloured track pieces, station symbols and label requests
+import type { BasemapLayer, BasemapLayerKey, Bbox, ChainedPolyline, CompiledNetwork, DirectionKey, LineCategory, LodLevel, NetworkLine, NetworkStation, ProjectedBasemap, TimeMetric } from "../model/types.ts";
+import { pointAtKm, sliceByKm } from "../geometry/polyline.ts";
+import { resolveLines } from "../scenarioResolver.ts";
+import type { ResolvedLine, ScenarioState } from "../scenarioResolver.ts";
+import { buildSegments, commercialSpeedKmh, formatTravelTime, segmentSeconds } from "../travelTimes.ts";
+import type { TimedSegment } from "../travelTimes.ts";
+import { categoryColors, palette, speedColor, trackWidth, vehicleColors } from "./styles.ts";
+import type { ColorMode, MarkerKind } from "./styles.ts";
+
+export interface DisplayState {
+  colorMode: ColorMode;
+  layers: Record<BasemapLayerKey, boolean>;
+  locale: string;
+  uncategorizedAs: LineCategory;
+}
+
+export interface TrackPiece {
+  key: string;
+  lineId: string;
+  category: LineCategory;
+  xs: number[];
+  ys: number[];
+  bbox: Bbox;
+  color: string;
+  width: number;
+  isDashed: boolean;
+  segment: TimedSegment | null;
+}
+
+export interface StationSymbol {
+  station: NetworkStation;
+  kind: MarkerKind;
+  trackAngles: number[];
+  isServed: boolean;
+}
+
+export interface TimeLabelRequest {
+  key: string;
+  segment: TimedSegment;
+  text: string;
+  xs: number[];
+  ys: number[];
+  travelsForward: boolean;
+  priority: number;
+}
+
+export interface Scene {
+  lod: LodLevel;
+  basemapLayers: Array<{ layer: BasemapLayer; features: BasemapLayer["lods"]["lod1"] }>;
+  tracks: TrackPiece[];
+  stations: StationSymbol[];
+  timeLabels: TimeLabelRequest[];
+  resolved: ResolvedLine[];
+  segments: TimedSegment[];
+  usedVehicleClasses: string[];
+  usedCategories: LineCategory[];
+  hasNoDataLines: boolean;
+  metric: TimeMetric;
+}
+
+const categoryOrder: Record<LineCategory, number> = { unspecified: 0, regional: 1, national: 2 };
+
+// Bounding box of a coordinate list
+export function boundsOf(xs: readonly number[], ys: readonly number[]): Bbox {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (let index = 0; index < xs.length; index += 1) {
+    const x = xs[index] as number;
+    const y = ys[index] as number;
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+// Geometry of a line at a level of detail
+export function geometryAt(line: NetworkLine, lod: LodLevel): ChainedPolyline {
+  return lod === 1 ? line.geometry.lod1 : lod === 2 ? line.geometry.lod2 : line.geometry.lod3;
+}
+
+// Base colour of a resolved line for the colour mode, before any per segment speed colouring
+function lineColor(entry: ResolvedLine, colorMode: ColorMode): string {
+  if (colorMode === "category") return categoryColors[entry.effectiveCategory];
+  if (colorMode === "vehicle") return vehicleColors[entry.assignment.vehicleClass];
+  if (colorMode === "efficiency") return palette.noData;
+  return palette.trackBlue;
+}
+
+// Marker kind of a station at a level of detail, null when it is hidden at that level
+function markerKindOf(station: NetworkStation, lod: LodLevel, isServed: boolean): MarkerKind | null {
+  if (!isServed) return lod === 3 ? "pass" : null;
+  if (station.hubRank >= 3) return "hub3";
+  if (station.hubRank >= 2) return "hub2";
+  if (lod === 1) return null;
+  if (station.hubRank >= 1) return "sp";
+  return lod === 3 ? "os" : null;
+}
+
+// Build the complete scene for a network, basemap and state at one level of detail
+export function buildScene(network: CompiledNetwork, basemap: ProjectedBasemap | null, scenario: ScenarioState, display: DisplayState, lod: LodLevel): Scene {
+  const lodKey = lod === 1 ? "lod1" : lod === 2 ? "lod2" : "lod3";
+  const basemapLayers = (basemap?.layers ?? [])
+    .filter((layer) => display.layers[layer.key])
+    .map((layer) => ({ layer, features: layer.lods[lodKey] }))
+    .filter((entry) => entry.features.length > 0);
+  const stationsById = new Map(network.stations.map((station) => [station.stationId, station]));
+  const resolved = resolveLines(network.lines, scenario, display.uncategorizedAs);
+  const tracks: TrackPiece[] = [];
+  const timeLabels: TimeLabelRequest[] = [];
+  const allSegments: TimedSegment[] = [];
+  const servedStationIds = new Set<string>();
+  const trackAnglesByStation = new Map<string, number[]>();
+  let hasNoDataLines = false;
+
+  const ordered = [...resolved].sort((left, right) => categoryOrder[left.effectiveCategory] - categoryOrder[right.effectiveCategory] || (left.line.lineId < right.line.lineId ? -1 : 1));
+  for (const entry of ordered) {
+    const geometry = geometryAt(entry.line, lod);
+    const width = trackWidth(entry.effectiveCategory, lod, display.colorMode);
+    const directions = Object.keys(entry.scenarios) as DirectionKey[];
+    const hasData = directions.length > 0;
+    hasNoDataLines ||= !hasData;
+    tracks.push({ key: `${entry.line.lineId}|base`, lineId: entry.line.lineId, category: entry.effectiveCategory, xs: geometry.xs, ys: geometry.ys, bbox: boundsOf(geometry.xs, geometry.ys), color: hasData ? lineColor(entry, display.colorMode) : palette.noData, width, isDashed: !hasData, segment: null });
+    for (const stop of entry.line.stops) {
+      const angle = pointAtKm(geometry, stop.stationingKm).angle;
+      const angles = trackAnglesByStation.get(stop.stationId) ?? [];
+      angles.push(angle);
+      trackAnglesByStation.set(stop.stationId, angles);
+    }
+    directions.forEach((direction, directionIndex) => {
+      const scenarioEntry = entry.scenarios[direction];
+      if (!scenarioEntry) return;
+      for (const stopId of scenarioEntry.legs.flatMap((leg) => [leg.fromStopId, leg.toStopId])) {
+        const stop = entry.line.stops.find((candidate) => candidate.stopId === stopId);
+        if (stop) servedStationIds.add(stop.stationId);
+      }
+      const segments = buildSegments(entry.line, scenarioEntry, lod, stationsById);
+      for (const segment of segments) {
+        allSegments.push(segment);
+        const slice = sliceByKm(geometry, segment.fromKm, segment.toKm);
+        if (directionIndex === 0) {
+          const color = display.colorMode === "efficiency" ? speedColor(commercialSpeedKmh(segment, scenario.metric)) : lineColor(entry, display.colorMode);
+          tracks.push({ key: `${entry.line.lineId}|${direction}|${segment.fromStopId}`, lineId: entry.line.lineId, category: entry.effectiveCategory, xs: slice.xs, ys: slice.ys, bbox: boundsOf(slice.xs, slice.ys), color, width, isDashed: false, segment });
+        }
+        const seconds = segmentSeconds(segment, scenario.metric);
+        if (seconds === null) continue;
+        timeLabels.push({
+          key: `${entry.line.lineId}|${direction}|${segment.fromStopId}|${segment.toStopId}`,
+          segment,
+          text: formatTravelTime(seconds, scenario.metric, display.locale),
+          xs: slice.xs,
+          ys: slice.ys,
+          travelsForward: segment.toKm >= segment.fromKm,
+          priority: 100 + categoryOrder[entry.effectiveCategory] * 10 + Math.min(segment.lengthKm, 99) / 10,
+        });
+      }
+    });
+  }
+
+  const visibleLineIds = new Set(resolved.map((entry) => entry.line.lineId));
+  const stations: StationSymbol[] = [];
+  for (const station of network.stations) {
+    if (!station.lineIds.some((lineId) => visibleLineIds.has(lineId))) continue;
+    const isServed = servedStationIds.has(station.stationId) || resolved.every((entry) => Object.keys(entry.scenarios).length === 0);
+    const kind = markerKindOf(station, lod, isServed);
+    if (!kind) continue;
+    stations.push({ station, kind, trackAngles: trackAnglesByStation.get(station.stationId) ?? [], isServed });
+  }
+  const markerOrder: Record<MarkerKind, number> = { pass: 0, os: 1, sp: 2, hub2: 3, hub3: 4 };
+  stations.sort((left, right) => markerOrder[left.kind] - markerOrder[right.kind] || (left.station.stationId < right.station.stationId ? -1 : 1));
+
+  return {
+    lod,
+    basemapLayers,
+    tracks,
+    stations,
+    timeLabels,
+    resolved,
+    segments: allSegments,
+    usedVehicleClasses: [...new Set(resolved.filter((entry) => Object.keys(entry.scenarios).length > 0).map((entry) => entry.assignment.vehicleClass))].sort(),
+    usedCategories: [...new Set(resolved.map((entry) => entry.effectiveCategory))].sort(),
+    hasNoDataLines,
+    metric: scenario.metric,
+  };
+}

@@ -7,7 +7,7 @@ import type { ScenarioState } from "../core/scenarioResolver.ts";
 
 export const codeRoot = fileURLToPath(new URL("../..", import.meta.url));
 const defaultConfigPath = resolve(codeRoot, "config/karto.config.json");
-const localConfigPath = resolve(codeRoot, "config/karto.local.json");
+const localConfigPath = process.env["KARTO_LOCAL_CONFIG"] ?? resolve(codeRoot, "config/karto.local.json");
 const vehicleAliasPath = resolve(codeRoot, "config/vehicleAliases.json");
 
 export interface NetworkSettings {
@@ -59,9 +59,11 @@ function readJsonObject(filePath: string): JsonObject {
   return JSON.parse(readFileSync(filePath, "utf8")) as JsonObject;
 }
 
-// Effective configuration of this installation
+// Effective configuration of this installation, the export folder can be redirected by KARTO_EXPORT_FOLDER
 export function loadConfig(): KartoConfig {
-  return deepMerge(readJsonObject(defaultConfigPath), readJsonObject(localConfigPath)) as unknown as KartoConfig;
+  const config = deepMerge(readJsonObject(defaultConfigPath), readJsonObject(localConfigPath)) as unknown as KartoConfig;
+  const exportOverride = process.env["KARTO_EXPORT_FOLDER"];
+  return exportOverride ? { ...config, exportFolder: exportOverride } : config;
 }
 
 // Persist user overrides into the untracked karto.local.json, which never holds credentials

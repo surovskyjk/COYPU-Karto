@@ -15,7 +15,7 @@ function printUsage(): void {
   console.log([
     "COYPU Karto CLI",
     "  node src/host/cli.ts compile [--data <folder>] [--crs EPSG:5514] [--out network.json]",
-    "  node src/host/cli.ts export --format pdf|png|html --preset <preset.json> [--out <folder>]",
+    "  node src/host/cli.ts export --format pdf|png|html --preset <preset.json> [--data <folder>] [--out <folder>]",
   ].join("\n"));
 }
 
@@ -51,7 +51,8 @@ async function runExport(argumentsList: string[]): Promise<void> {
   const outFolder = resolve(process.cwd(), optionValue(argumentsList, "out") ?? resolveConfiguredPath(config.exportFolder));
   mkdirSync(outFolder, { recursive: true });
   const { runExportPreset } = await import("./exportRunner.ts");
-  const written = await runExportPreset(format, resolve(process.cwd(), presetPath), outFolder);
+  const dataFolder = optionValue(argumentsList, "data");
+  const written = await runExportPreset(format, resolve(process.cwd(), presetPath), outFolder, dataFolder ? resolve(process.cwd(), dataFolder) : undefined);
   for (const filePath of written) console.log(`written ${filePath}`);
 }
 

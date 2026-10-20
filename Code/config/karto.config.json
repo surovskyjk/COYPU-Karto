@@ -13,8 +13,8 @@
     "simplifyToleranceM": { "lod1": 150, "lod2": 30, "lod3": 4 }
   },
   "lod": {
-    "lod1MinScaleDenominator": 1500000,
-    "lod3MaxScaleDenominator": 400000
+    "lod1MinScaleDenominator": 1000000,
+    "lod3MaxScaleDenominator": 350000
   },
   "scenario": {
     "mode": "uniform",

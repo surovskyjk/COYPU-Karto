@@ -31,7 +31,6 @@
   },
   "devDependencies": {
     "@geo-insight/data": "0.3.0",
-    "@geo-maps/earth-rivers-10m": "0.6.0",
     "@playwright/test": "1.56.1",
     "@types/node": "22.20.5",
     "@types/yauzl": "3.4.0",
