@@ -1,6 +1,6 @@
 // Entry point of the desktop application: scan data, start the local host and open the studio in an Edge app window
-import { spawn } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { resolveBrowserExecutable } from "./browserLocator.ts";
@@ -30,11 +30,35 @@ function appProfileFolder(): string {
   return folder;
 }
 
-async function main(): Promise<void> {
-  if (!existsSync(resolve(codeRoot, "dist/web/studio/index.html"))) {
-    console.error("The studio is not built yet. Run: npm run build");
-    process.exit(1);
+// Newest modification time of any file below a folder
+function newestModification(folderPath: string): number {
+  let newest = 0;
+  for (const entryName of readdirSync(folderPath)) {
+    const entryPath = join(folderPath, entryName);
+    const stats = statSync(entryPath);
+    newest = Math.max(newest, stats.isDirectory() ? newestModification(entryPath) : stats.mtimeMs);
   }
+  return newest;
+}
+
+// Build the studio and the embed runtime when they are missing or older than the sources
+function ensureBuilt(): void {
+  const outputs = [resolve(codeRoot, "dist/web/studio/index.html"), resolve(codeRoot, "dist/embed/kartoEmbed.js")];
+  const builtAt = Math.min(...outputs.map((outputPath) => (existsSync(outputPath) ? statSync(outputPath).mtimeMs : 0)));
+  if (builtAt > newestModification(resolve(codeRoot, "src"))) return;
+  console.log("Building the studio and the embed runtime…");
+  const viteBin = resolve(codeRoot, "node_modules/vite/bin/vite.js");
+  for (const extra of [[], ["--config", "vite.embed.config.ts"]]) {
+    const result = spawnSync(process.execPath, [viteBin, "build", ...extra], { cwd: codeRoot, stdio: "inherit" });
+    if (result.status !== 0) {
+      console.error("Build failed, run npm install and npm run build in the Code folder");
+      process.exit(1);
+    }
+  }
+}
+
+async function main(): Promise<void> {
+  ensureBuilt();
   const config = loadConfig();
   const dataOption = optionValue("data");
   const dataFolder = dataOption ? resolve(process.cwd(), dataOption) : resolveConfiguredPath(config.dataFolder);

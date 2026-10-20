@@ -46,7 +46,7 @@ const defaultSources: Partial<Record<BasemapLayerKey, { filePath: string; comman
   regions: {
     filePath: resolve(codeRoot, "node_modules/@geo-insight/data/dist/assets/adm1/203.json"),
     commands: "-each 'code=iso'",
-    label: "Natural Earth admin-1, orientační (public domain)",
+    label: "Natural Earth admin-1 (public domain)",
     nameField: "name",
     codeField: "code",
   },

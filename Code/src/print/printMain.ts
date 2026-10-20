@@ -28,6 +28,7 @@ async function main(): Promise<void> {
   const jobId = params.get("job") ?? "";
   const isPreview = params.get("preview") === "1";
   document.body.classList.toggle("isPreview", isPreview);
+  document.body.classList.toggle("isRaster", params.get("raster") === "1");
   const fontStyle = document.createElement("style");
   fontStyle.textContent = fontFaceCss((fileName) => `/fonts/${fileName}`);
   document.head.append(fontStyle);

@@ -1,7 +1,8 @@
 // Studio application: map inspection, print composer with PDF and PNG export, HTML export for Elementor and data overview
 import { createTranslator } from "../core/i18n/i18n.ts";
 import type { MessageKey, Translator } from "../core/i18n/i18n.ts";
-import type { Bbox, CompiledNetwork, FileReport, FileStatus, LineCategory, ProjectedBasemap, TierKey } from "../core/model/types.ts";
+import type { Bbox, CompiledNetwork, FileReport, FileStatus, LineCategory, PatternKey, ProjectedBasemap, TierKey, VehicleClass } from "../core/model/types.ts";
+import { patternKeys, vehicleClasses } from "../core/model/types.ts";
 import type { LegendCorner, PaperName, PrintJob } from "../core/print/printJob.ts";
 import { niceScaleDenominators } from "../core/print/printJob.ts";
 import { buildLegend } from "../core/render/legendModel.ts";
@@ -9,7 +10,7 @@ import type { DisplayState, Scene } from "../core/render/scene.ts";
 import type { ColorMode } from "../core/render/styles.ts";
 import { viewBbox } from "../core/render/view.ts";
 import type { LodThresholds } from "../core/render/view.ts";
-import { defaultScenarioState } from "../core/scenarioResolver.ts";
+import { assignmentForLine, defaultScenarioState } from "../core/scenarioResolver.ts";
 import type { ScenarioState } from "../core/scenarioResolver.ts";
 import { buildSearchIndex } from "../core/search.ts";
 import type { SearchEntry } from "../core/search.ts";
@@ -178,6 +179,14 @@ class Studio {
       this.refreshPrintPreview();
       this.refreshHtmlReport();
     } }));
+  }
+
+  // Apply a scenario changed outside the sidebar and keep the sidebar in sync
+  private applyScenario(scenario: ScenarioState): void {
+    this.scenario = scenario;
+    this.mapView.setState(this.scenario, this.display);
+    this.rebuildSidePanel();
+    this.saveSettings();
   }
 
   // Legend of the current map scene
@@ -420,15 +429,43 @@ class Studio {
       this.dataHost.append(h("p", { text: t("dataEmpty") }));
       return;
     }
-    const table = h("table", { className: "studioTable" }, [h("thead", {}, [h("tr", {}, [t("dataFile"), t("dataLine"), t("dataStatus"), t("dataScenarios"), t("dataGenerated"), t("dataMessage")].map((title) => h("th", { text: title })))])]);
+    const table = h("table", { className: "studioTable" }, [h("thead", {}, [h("tr", {}, [t("dataVisible"), t("dataFile"), t("dataLine"), t("dataStatus"), t("dataScenarios"), t("dataOverride"), t("dataGenerated"), t("dataMessage")].map((title) => h("th", { text: title })))])]);
     const body = h("tbody");
+    const overrideOptions: Array<[string, string]> = [["", t("dataOverrideNone")]];
+    for (const vehicleClass of vehicleClasses) for (const pattern of patternKeys) overrideOptions.push([`${vehicleClass}|${pattern}`, `${t(`vehicle${vehicleClass}` as MessageKey)} · ${pattern}`]);
     for (const file of this.state.files) {
       const stateClass = `is${file.status.charAt(0).toUpperCase()}${file.status.slice(1)}`;
+      const line = this.network.lines.find((candidate) => candidate.sourceFile === file.fileName);
+      const visibleCell = h("td");
+      const overrideCell = h("td");
+      if (line) {
+        const visibleInput = h("input", { attributes: { type: "checkbox", "aria-label": `${t("dataVisible")} ${line.lineNumber}` } });
+        visibleInput.checked = !this.scenario.hiddenLineIds.includes(line.lineId);
+        visibleInput.addEventListener("change", () => {
+          const hidden = this.scenario.hiddenLineIds.filter((lineId) => lineId !== line.lineId);
+          this.applyScenario({ ...this.scenario, hiddenLineIds: visibleInput.checked ? hidden : [...hidden, line.lineId] });
+        });
+        visibleCell.append(visibleInput);
+        const current = this.scenario.lineOverrides[line.lineId];
+        overrideCell.append(selectBox(overrideOptions, current ? `${current.vehicleClass}|${current.pattern}` : "", (value) => {
+          const overrides = { ...this.scenario.lineOverrides };
+          if (value) {
+            const [vehicleClass, pattern] = value.split("|") as [VehicleClass, PatternKey];
+            const tier = assignmentForLine({ ...this.scenario, lineOverrides: {} }, line, this.display.uncategorizedAs).tier;
+            overrides[line.lineId] = { vehicleClass, pattern, tier };
+          } else {
+            delete overrides[line.lineId];
+          }
+          this.applyScenario({ ...this.scenario, lineOverrides: overrides });
+        }));
+      }
       body.append(h("tr", {}, [
+        visibleCell,
         h("td", { text: file.fileName }),
         h("td", { text: `${file.lineNumber} ${file.lineName}`.trim() }),
         h("td", {}, [h("span", { className: `studioState ${stateClass}`, text: t(statusMessages[file.status]) })]),
         h("td", { text: `${file.okScenarioCount} / ${file.scenarioCount}` }),
+        overrideCell,
         h("td", { text: file.generatedAt.replace("T", " ") }),
         h("td", { text: file.message }),
       ]));

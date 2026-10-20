@@ -49,21 +49,49 @@ function roundKm(value: number): number {
   return Math.round(value * 1e5) / 1e5;
 }
 
-// Project a WGS84 centerline and simplify it per level of detail, keeping chainage of kept vertices
+// Projected geometry per line source and CRS, reused while the same source object stays cached
+const geometryCache = new WeakMap<LineSource, Map<string, NetworkLine["geometry"]>>();
+
+// Cached projected and simplified geometry of a line source
+function cachedGeometry(source: LineSource, projector: Projector, settings: NetworkSettings): NetworkLine["geometry"] {
+  const key = `${projector.definition.code}|${JSON.stringify(settings.simplifyToleranceM)}`;
+  let perSource = geometryCache.get(source);
+  if (!perSource) {
+    perSource = new Map();
+    geometryCache.set(source, perSource);
+  }
+  let geometry = perSource.get(key);
+  if (!geometry) {
+    geometry = buildGeometry(source, projector, settings);
+    perSource.set(key, geometry);
+  }
+  return geometry;
+}
+
+// Pre-simplify a WGS84 centerline in local metres, project the kept vertices and simplify per level of detail
 function buildGeometry(source: LineSource, projector: Projector, settings: NetworkSettings): NetworkLine["geometry"] {
+  const { lon, lat, km } = source.centerline;
+  const referenceLat = ((lat[0] ?? 50) * Math.PI) / 180;
+  const metresPerDegreeY = 111320;
+  const metresPerDegreeX = 111320 * Math.cos(referenceLat);
+  const localXs = lon.map((value) => value * metresPerDegreeX);
+  const localYs = lat.map((value) => value * metresPerDegreeY);
+  const preKept = simplifyIndices(localXs, localYs, Math.min(settings.simplifyToleranceM.lod3 / 4, 1));
   const xs: number[] = [];
   const ys: number[] = [];
-  for (let index = 0; index < source.centerline.lon.length; index += 1) {
-    const [x, y] = projector.forward(source.centerline.lon[index] as number, source.centerline.lat[index] as number);
+  const kms: number[] = [];
+  for (const index of preKept) {
+    const [x, y] = projector.forward(lon[index] as number, lat[index] as number);
     xs.push(x);
     ys.push(y);
+    kms.push(km[index] as number);
   }
   const simplifyLevel = (tolerance: number): ChainedPolyline => {
     const kept = simplifyIndices(xs, ys, tolerance);
     return {
       xs: kept.map((index) => roundMetre(xs[index] as number)),
       ys: kept.map((index) => roundMetre(ys[index] as number)),
-      kms: kept.map((index) => roundKm(source.centerline.km[index] as number)),
+      kms: kept.map((index) => roundKm(kms[index] as number)),
     };
   };
   return {
@@ -168,7 +196,7 @@ export function compileNetwork(input: CompileInput): CompiledNetwork {
       travelTimesStatus: source.travelTimesStatus,
       generatedAt: source.generatedAt,
       coypuVersion: source.coypuVersion,
-      geometry: buildGeometry(source, projector, settings),
+      geometry: cachedGeometry(source, projector, settings),
       stops,
       scenarios: source.scenarios,
       scheduleSettings: source.scheduleSettings,

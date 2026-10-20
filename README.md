@@ -13,6 +13,8 @@ COYPU Karto/
     CZ/      .coypu files of individual lines, added over time
 ```
 
+Start: `Code/Karto.cmd` (Windows, Node.js 22.18+) or `Code/karto.sh`. Put `.coypu` files (COYPU format v2) into `Data/CZ/`.
+
 Details, installation and usage: [`Code/README.md`](Code/README.md).
 
 ## Security

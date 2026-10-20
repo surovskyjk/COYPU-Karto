@@ -163,5 +163,9 @@
   "htmlSizeRuntime": "Program mapy",
   "htmlSizeNetwork": "Data sítě",
   "htmlSizeBasemap": "Podkladová mapa",
-  "htmlSizeFont": "Záložní písmo"
+  "htmlSizeFont": "Záložní písmo",
+  "fieldVisibleCategories": "Zobrazené tratě",
+  "dataVisible": "Zobrazit",
+  "dataOverride": "Vlastní scénář",
+  "dataOverrideNone": "podle nastavení"
 }

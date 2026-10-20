@@ -44,27 +44,27 @@ export async function exportPrintJob(format: "pdf" | "png", rawJob: unknown, job
   const outFolder = resolveConfiguredPath(loadConfig().exportFolder);
   mkdirSync(outFolder, { recursive: true });
   const [widthMm, heightMm] = paperSize(job);
-  const widthPx = Math.round(widthMm * screenUnitsPerMm);
-  const heightPx = Math.round(heightMm * screenUnitsPerMm);
-  const scale = format === "png" ? Math.max(1, job.pngDpi / 96) : 1;
-  if (format === "png" && Math.max(widthPx, heightPx) * scale > maxPngPixels) {
-    throw new Error(`PNG would be ${Math.round(widthPx * scale)} × ${Math.round(heightPx * scale)} px, lower the resolution below ${Math.floor((maxPngPixels / Math.max(widthPx, heightPx)) * 96)} dpi`);
+  const isPng = format === "png";
+  const targetWidth = isPng ? Math.round((widthMm / 25.4) * job.pngDpi) : Math.ceil(widthMm * screenUnitsPerMm);
+  const targetHeight = isPng ? Math.round((heightMm / 25.4) * job.pngDpi) : Math.ceil(heightMm * screenUnitsPerMm);
+  if (isPng && Math.max(targetWidth, targetHeight) > maxPngPixels) {
+    throw new Error(`PNG would be ${targetWidth} × ${targetHeight} px, lower the resolution below ${Math.floor((maxPngPixels / Math.max(widthMm, heightMm)) * 25.4)} dpi`);
   }
   const browser = await exportBrowser();
-  const context = await browser.newContext({ viewport: { width: widthPx, height: heightPx }, deviceScaleFactor: scale });
+  const context = await browser.newContext({ viewport: { width: targetWidth, height: targetHeight }, deviceScaleFactor: 1 });
   try {
     const page = await context.newPage();
-    await page.goto(`${baseUrl}/print/?job=${jobId}`, { waitUntil: "load" });
+    await page.goto(`${baseUrl}/print/?job=${jobId}${isPng ? "&raster=1" : ""}`, { waitUntil: "load" });
     await page.waitForFunction(() => window.kartoPrintReady === true, undefined, { timeout: 120000 });
     const report = await page.evaluate(() => window.kartoPrintReport);
     if (report?.error) throw new Error(report.error);
     const fileName = exportFileName(job, format);
     const filePath = join(outFolder, fileName);
-    if (format === "pdf") {
+    if (isPng) {
+      await page.screenshot({ path: filePath, type: "png", fullPage: false });
+    } else {
       await page.emulateMedia({ media: "print" });
       await page.pdf({ path: filePath, width: `${widthMm}mm`, height: `${heightMm}mm`, printBackground: true, preferCSSPageSize: true, margin: { top: "0", right: "0", bottom: "0", left: "0" } });
-    } else {
-      await page.screenshot({ path: filePath, type: "png", fullPage: false, clip: { x: 0, y: 0, width: widthPx, height: heightPx } });
     }
     return { fileName, filePath, droppedTimeCount: report?.droppedTimeCount ?? 0 };
   } finally {

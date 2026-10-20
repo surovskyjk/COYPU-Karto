@@ -163,5 +163,9 @@
   "htmlSizeRuntime": "Map runtime",
   "htmlSizeNetwork": "Network data",
   "htmlSizeBasemap": "Basemap",
-  "htmlSizeFont": "Fallback font"
+  "htmlSizeFont": "Fallback font",
+  "fieldVisibleCategories": "Visible lines",
+  "dataVisible": "Show",
+  "dataOverride": "Own scenario",
+  "dataOverrideNone": "as configured"
 }

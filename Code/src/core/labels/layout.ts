@@ -204,11 +204,13 @@ export function layoutLabels(scene: Scene, view: ViewState, measurer: TextMeasur
     }
   }
 
+  const requestByKey = new Map(requests.map((entry) => [entry.key, entry]));
   for (let pass = 0; pass < options.repairPasses && dropped.length > 0; pass += 1) {
+    const index = new PlacedIndex(placed);
     const stillDropped: LabelRequest[] = [];
-    for (const request of dropped) {
-      if (!repairOne(request, requests, placed, hardGrid, trackGrid, frame, options.previous)) stillDropped.push(request);
-    }
+    dropped.forEach((request, position) => {
+      if (position >= maxRepairsPerPass || !repairOne(request, requestByKey, placed, index, hardGrid, trackGrid, frame, options.previous)) stillDropped.push(request);
+    });
     dropped.splice(0, dropped.length, ...stillDropped);
   }
 
@@ -222,12 +224,58 @@ export function layoutLabels(scene: Scene, view: ViewState, measurer: TextMeasur
   };
 }
 
+// Spatial index of placed labels by key, kept in sync while repairs move labels
+class PlacedIndex {
+  private readonly cellSize = 64;
+  private readonly cells = new Map<string, Set<string>>();
+  private readonly placed: Map<string, PlacedText>;
+
+  constructor(placed: Map<string, PlacedText>) {
+    this.placed = placed;
+    for (const text of placed.values()) this.add(text);
+  }
+
+  // Cell keys touched by a box
+  private cellKeys(box: Box): string[] {
+    const keys: string[] = [];
+    for (let column = Math.floor(box.x0 / this.cellSize); column <= Math.floor(box.x1 / this.cellSize); column += 1) {
+      for (let row = Math.floor(box.y0 / this.cellSize); row <= Math.floor(box.y1 / this.cellSize); row += 1) keys.push(`${column},${row}`);
+    }
+    return keys;
+  }
+
+  add(text: PlacedText): void {
+    for (const cellKey of this.cellKeys(text.box)) {
+      const cell = this.cells.get(cellKey);
+      if (cell) cell.add(text.key);
+      else this.cells.set(cellKey, new Set([text.key]));
+    }
+  }
+
+  remove(text: PlacedText): void {
+    for (const cellKey of this.cellKeys(text.box)) this.cells.get(cellKey)?.delete(text.key);
+  }
+
+  // Placed labels overlapping a box
+  overlapping(box: Box): PlacedText[] {
+    const found = new Map<string, PlacedText>();
+    for (const cellKey of this.cellKeys(box)) {
+      for (const key of this.cells.get(cellKey) ?? []) {
+        const text = this.placed.get(key);
+        if (text && boxesOverlap(text.box, box)) found.set(key, text);
+      }
+    }
+    return [...found.values()];
+  }
+}
+
+const maxRepairsPerPass = 250;
+
 // Try to place a dropped label by moving one lower priority neighbour to another free candidate
-function repairOne(request: LabelRequest, requests: readonly LabelRequest[], placed: Map<string, PlacedText>, hardGrid: CollisionGrid, trackGrid: CollisionGrid, frame: Box, previous: ReadonlyMap<string, number> | null): boolean {
-  const requestByKey = new Map(requests.map((entry) => [entry.key, entry]));
+function repairOne(request: LabelRequest, requestByKey: ReadonlyMap<string, LabelRequest>, placed: Map<string, PlacedText>, index: PlacedIndex, hardGrid: CollisionGrid, trackGrid: CollisionGrid, frame: Box, previous: ReadonlyMap<string, number> | null): boolean {
   for (const candidate of orderedCandidates(request, previous)) {
     if (!boxInside(candidate.box, frame) || hardGrid.collides(candidate.box) || (!request.isTrackSoft && trackGrid.collides(candidate.box))) continue;
-    const blockers = [...placed.values()].filter((text) => boxesOverlap(text.box, candidate.box));
+    const blockers = index.overlapping(candidate.box);
     if (blockers.length !== 1) continue;
     const blocker = blockers[0] as PlacedText;
     const blockerRequest = requestByKey.get(blocker.key);
@@ -236,10 +284,14 @@ function repairOne(request: LabelRequest, requests: readonly LabelRequest[], pla
       if (alternative.index === blocker.candidateIndex) continue;
       if (!boxInside(alternative.box, frame) || hardGrid.collides(alternative.box) || boxesOverlap(alternative.box, candidate.box)) continue;
       if (!blockerRequest.isTrackSoft && trackGrid.collides(alternative.box)) continue;
-      const clashes = [...placed.values()].some((text) => text.key !== blocker.key && boxesOverlap(text.box, alternative.box));
-      if (clashes) continue;
-      placed.set(blocker.key, placedFrom(blockerRequest, alternative));
-      placed.set(request.key, placedFrom(request, candidate));
+      if (index.overlapping(alternative.box).some((text) => text.key !== blocker.key)) continue;
+      const moved = placedFrom(blockerRequest, alternative);
+      const added = placedFrom(request, candidate);
+      index.remove(blocker);
+      placed.set(blocker.key, moved);
+      placed.set(request.key, added);
+      index.add(moved);
+      index.add(added);
       return true;
     }
   }

@@ -1,6 +1,6 @@
 // Scenario, metric, direction, colour mode and layer controls shared by the studio and the exported map
 import type { MessageKey, Translator } from "../core/i18n/i18n.ts";
-import type { BasemapLayerKey, CompiledNetwork, PatternKey, ProjectedBasemap, TierKey, TimeMetric, VehicleClass } from "../core/model/types.ts";
+import type { BasemapLayerKey, CompiledNetwork, LineCategory, PatternKey, ProjectedBasemap, TierKey, TimeMetric, VehicleClass } from "../core/model/types.ts";
 import { basemapLayerKeys, patternKeys, tierKeys, vehicleClasses } from "../core/model/types.ts";
 import type { DisplayState } from "../core/render/scene.ts";
 import { colorModes } from "../core/render/styles.ts";
@@ -66,6 +66,19 @@ export function buildControlsPanel(context: ControlsContext): HTMLElement {
     panel.append(scenarioSection);
 
     const displaySection = h("div", { className: "kartoSection" }, [h("div", { className: "kartoSectionTitle", text: t("panelDisplay") })]);
+    const categoryChecks = h("div");
+    for (const [category, key] of [["national", "categoryNationalLines"], ["regional", "categoryRegionalLines"]] as Array<[LineCategory, MessageKey]>) {
+      const input = h("input", { attributes: { type: "checkbox" } });
+      input.checked = scenario.visibleCategories.includes(category);
+      input.addEventListener("change", () => {
+        const others = scenario.visibleCategories.filter((candidate) => candidate !== category && candidate !== "unspecified");
+        const visible = input.checked ? [...others, category] : others;
+        scenario = { ...scenario, visibleCategories: visible.includes("regional") ? [...visible, "unspecified"] : visible };
+        emit();
+      });
+      categoryChecks.append(h("label", { className: "kartoCheck" }, [input, h("span", { text: t(key) })]));
+    }
+    displaySection.append(fieldRow(t("fieldVisibleCategories"), categoryChecks));
     displaySection.append(fieldRow(t("fieldColorMode"), selectBox(colorModes.map((mode): [string, string] => [mode, t(colorMessages[mode])]), display.colorMode, (value) => { display = { ...display, colorMode: value as ColorMode }; emit(); })));
     panel.append(displaySection);
 

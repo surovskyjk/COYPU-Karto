@@ -1,6 +1,7 @@
 // Local HTTP host bound to 127.0.0.1: static studio files, JSON API, server-sent events and export endpoints
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer } from "node:http";
+import { gzipSync } from "node:zlib";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { basename, extname, join, normalize, resolve, sep } from "node:path";
@@ -42,10 +43,17 @@ export interface HostServer {
   close: () => Promise<void>;
 }
 
-// Send a JSON response without any cross-origin headers
-function sendJson(response: ServerResponse, status: number, value: unknown): void {
+// Send a JSON response without any cross-origin headers, gzip compressed for large bodies when accepted
+function sendJson(response: ServerResponse, status: number, value: unknown, request?: IncomingMessage): void {
   const body = JSON.stringify(value);
-  response.writeHead(status, { "Content-Type": contentTypes[".json"] as string, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+  const headers: Record<string, string> = { "Content-Type": contentTypes[".json"] as string, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+  if (request && body.length > 64 * 1024 && /\bgzip\b/.test(String(request.headers["accept-encoding"] ?? ""))) {
+    headers["Content-Encoding"] = "gzip";
+    response.writeHead(status, headers);
+    response.end(gzipSync(body, { level: 1 }));
+    return;
+  }
+  response.writeHead(status, headers);
   response.end(body);
 }
 
@@ -136,11 +144,11 @@ export async function startHostServer(catalog: DataCatalog, handlers: ExportHand
       return;
     }
     if (path === "/api/network" && request.method === "GET") {
-      sendJson(response, 200, await catalog.network(crsCode, config.network));
+      sendJson(response, 200, await catalog.network(crsCode, config.network), request);
       return;
     }
     if (path === "/api/basemap" && request.method === "GET") {
-      sendJson(response, 200, projectedBasemap(crsCode));
+      sendJson(response, 200, projectedBasemap(crsCode), request);
       return;
     }
     if (path === "/api/heartbeat") {

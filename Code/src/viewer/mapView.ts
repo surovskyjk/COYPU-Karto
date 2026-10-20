@@ -79,6 +79,7 @@ export class MapView {
   private dragStart: { x: number; y: number; centerX: number; centerY: number } | null = null;
   private pinchStart: { distance: number; metresPerUnit: number; worldX: number; worldY: number } | null = null;
   private hovered: HoverTarget = null;
+  private autoFitBbox: Bbox | null = null;
   private readonly sceneListeners: Array<(scene: Scene) => void> = [];
   private readonly resizeObserver: ResizeObserver;
 
@@ -157,8 +158,14 @@ export class MapView {
     if (this.network) this.zoomToBbox(this.network.bbox);
   }
 
-  // Fit a world box into the map
+  // Fit a world box into the map and keep it fitted on resizes until the user moves the map
   zoomToBbox(bbox: Bbox): void {
+    this.autoFitBbox = bbox;
+    this.applyFit(bbox);
+  }
+
+  // Fit a box into the current size
+  private applyFit(bbox: Bbox): void {
     this.view = { ...fitView(bbox, this.view.width, this.view.height, Math.min(40, this.view.width * 0.06)) };
     this.clampView();
     this.invalidate(true);
@@ -180,6 +187,7 @@ export class MapView {
 
   // Zoom around a screen point by a factor
   private zoomAround(screenX: number, screenY: number, factor: number): void {
+    this.autoFitBbox = null;
     const [worldX, worldY] = screenToWorld(this.view, screenX, screenY);
     this.view.metresPerUnit /= factor;
     this.clampView();
@@ -211,6 +219,7 @@ export class MapView {
     this.overlay.setAttribute("height", String(height));
     this.overlay.setAttribute("viewBox", `0 0 ${width} ${height}`);
     if (isFirst && this.network) this.fitAll();
+    else if (this.autoFitBbox) this.applyFit(this.autoFitBbox);
     else this.invalidate(true);
   }
 
@@ -394,6 +403,7 @@ export class MapView {
       if (this.pinchStart && this.pointers.size === 2) {
         const [first, second] = [...this.pointers.values()] as [{ x: number; y: number }, { x: number; y: number }];
         const distance = Math.hypot(first.x - second.x, first.y - second.y);
+        this.autoFitBbox = null;
         this.view.metresPerUnit = this.pinchStart.metresPerUnit * (this.pinchStart.distance / Math.max(distance, 1));
         this.clampView();
         const middleX = (first.x + second.x) / 2;
@@ -402,6 +412,7 @@ export class MapView {
         this.view.centerY = this.pinchStart.worldY + (middleY - this.view.height / 2) * this.view.metresPerUnit;
         this.invalidate(false);
       } else if (this.dragStart) {
+        this.autoFitBbox = null;
         this.view.centerX = this.dragStart.centerX - (point.x - this.dragStart.x) * this.view.metresPerUnit;
         this.view.centerY = this.dragStart.centerY + (point.y - this.dragStart.y) * this.view.metresPerUnit;
         this.invalidate(false);
@@ -434,8 +445,8 @@ export class MapView {
       const step = 80 * this.view.metresPerUnit;
       const handled = new Map<string, () => void>([
         ["+", () => this.zoomBy(1.5)], ["=", () => this.zoomBy(1.5)], ["-", () => this.zoomBy(1 / 1.5)],
-        ["ArrowLeft", () => { this.view.centerX -= step; this.invalidate(false); }], ["ArrowRight", () => { this.view.centerX += step; this.invalidate(false); }],
-        ["ArrowUp", () => { this.view.centerY += step; this.invalidate(false); }], ["ArrowDown", () => { this.view.centerY -= step; this.invalidate(false); }],
+        ["ArrowLeft", () => { this.autoFitBbox = null; this.view.centerX -= step; this.invalidate(false); }], ["ArrowRight", () => { this.autoFitBbox = null; this.view.centerX += step; this.invalidate(false); }],
+        ["ArrowUp", () => { this.autoFitBbox = null; this.view.centerY += step; this.invalidate(false); }], ["ArrowDown", () => { this.autoFitBbox = null; this.view.centerY -= step; this.invalidate(false); }],
         ["0", () => this.fitAll()],
       ]).get(event.key);
       if (handled) {

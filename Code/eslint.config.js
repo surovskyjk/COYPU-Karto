@@ -18,7 +18,7 @@ export default tseslint.config(
         { selector: "import", format: ["camelCase", "PascalCase"] },
         { selector: "typeLike", format: ["PascalCase"] },
         { selector: "enumMember", format: ["camelCase"] },
-        { selector: ["objectLiteralProperty", "typeProperty"], format: null, filter: { regex: "^(@|--|[0-9]|[A-Z][A-Za-z0-9]*$|.*[-:/ |.].*)", match: true } },
+        { selector: ["objectLiteralProperty", "typeProperty"], format: null, filter: { regex: "^(@|--|[0-9]|[A-Z][A-Za-z0-9]*$|[A-Z][A-Z0-9_]*$|.*[-:/ |.].*)", match: true } },
         { selector: ["objectLiteralProperty", "typeProperty"], format: ["camelCase"] },
       ],
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^unused" }],

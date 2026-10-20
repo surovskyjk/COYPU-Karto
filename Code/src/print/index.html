@@ -8,6 +8,7 @@
       html, body { margin: 0; padding: 0; background: #ffffff; }
       #printRoot svg { display: block; }
       body:not(.isPreview) { overflow: hidden; }
+      body.isRaster #printRoot svg { width: 100vw; height: 100vh; }
       body.isPreview { background: #d9d6ce; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
       body.isPreview svg { width: 100%; height: auto; max-height: 100vh; box-shadow: 0 0 0 1px #8e8a80; background: #fff; }
       .printStatus { font-family: Bahnschrift, sans-serif; font-size: 13px; color: #59626e; padding: 24px; }
