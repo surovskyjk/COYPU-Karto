@@ -1,0 +1,16 @@
+{
+  "line": {
+    "lineNumber": "092",
+    "lineName": "Kralupy nad Vltavou – Neratovice",
+    "lineCategory": "regional",
+    "projectTitle": "Trať 092 Kralupy nad Vltavou – Neratovice (testovací data)"
+  },
+  "stops": {
+    "Neratovice": {"municipalityName": "Neratovice", "population": 16900},
+    "Chlumín": {"municipalityName": "Chlumín", "population": 480},
+    "Netřeba": {"municipalityName": "Kostelec nad Labem", "population": 3600},
+    "Úžice": {"municipalityName": "Úžice", "population": 1100},
+    "Chvatěruby": {"municipalityName": "Chvatěruby", "population": 650},
+    "Kralupy nad Vltavou": {"municipalityName": "Kralupy nad Vltavou", "population": 18700}
+  }
+}

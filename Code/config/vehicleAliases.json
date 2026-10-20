@@ -1,0 +1,5 @@
+{
+  "RS1": ["DMU BR 650 (CD 840)", "Stadler Regio-Shuttle RS1", "RS1", "dmu_br650_cd840", "CD 840", "BR 650"],
+  "BEMU": ["Generic BEMU", "generic_bemu", "BEMU"],
+  "Expres": ["Expres (230 km/h)", "Expres 230", "emu_expres_230", "Expres"]
+}

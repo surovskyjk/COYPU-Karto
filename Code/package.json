@@ -1,0 +1,47 @@
+{
+  "name": "coypu-karto",
+  "version": "0.1.0",
+  "description": "COYPU Karto: cartographic travel time maps of the Czech railway network from COYPU projects",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "start": "node src/host/main.ts",
+    "karto": "node src/host/cli.ts",
+    "build": "vite build && vite build --config vite.embed.config.ts",
+    "build:watch": "vite build --watch",
+    "basemap": "node tools/buildBasemap.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint . && node tools/lintComments.ts",
+    "lint:comments": "node tools/lintComments.ts",
+    "check:secrets": "node tools/leakScan.ts",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "check": "npm run typecheck && npm run lint && npm run check:secrets && npm test"
+  },
+  "dependencies": {
+    "fflate": "0.8.3",
+    "playwright-core": "1.56.1",
+    "proj4": "2.22.0",
+    "yauzl": "3.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@geo-insight/data": "0.3.0",
+    "@geo-maps/earth-rivers-10m": "0.6.0",
+    "@playwright/test": "1.56.1",
+    "@types/node": "22.20.5",
+    "@types/yauzl": "3.4.0",
+    "eslint": "10.13.0",
+    "globals": "17.13.0",
+    "mapshaper": "0.7.92",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.72.0",
+    "vite": "8.3.4",
+    "vitest": "5.0.5",
+    "world-atlas": "2.0.2"
+  }
+}
