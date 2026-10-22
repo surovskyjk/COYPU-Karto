@@ -1,0 +1,204 @@
+# Builds, verifies and publishes a release: runs CI, packages the deterministic archives, smoke tests the Windows package and creates the GitHub release
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release without the leading v, for example 0.1.0"
+        required: true
+        type: string
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Resolve the version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Resolve and validate the version
+        id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$EVENT_NAME" = "push" ]; then
+            version="${REF_NAME#v}"
+          else
+            version="$INPUT_VERSION"
+            if [ "$REF" != "refs/heads/main" ]; then
+              echo "::error::Releases are built from main only, this run uses $REF"
+              exit 1
+            fi
+          fi
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Invalid version '$version', expected for example 0.1.0"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  verify:
+    name: Verify
+    needs: prepare
+    uses: ./.github/workflows/ci.yml
+
+  package:
+    name: Package
+    needs: [prepare, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: Code
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22.22.0
+
+      - name: Install dependencies from the lockfile
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Build
+        run: npm run build
+
+      - name: Package the release archives
+        run: node tools/packageRelease.ts --version "$VERSION"
+
+      - name: Prepare smoke test data
+        run: |
+          node tools/makeSyntheticNetwork.ts ../release/smoke/data
+          cp tests/fixtures/kralupyNeratovice092.coypu ../release/smoke/data/
+          cat > ../release/smoke/job.json <<'JSON'
+          {"paper":"A4","orientation":"landscape","customWidthMm":500,"customHeightMm":350,"marginMm":10,"crsCode":"EPSG:5514","extent":null,"scaleMode":"fit","fixedScaleDenominator":1000000,"snapToNiceScale":true,"lod":0,"scenario":{"mode":"uniform","uniform":{"vehicleClass":"BEMU","pattern":"Os","tier":"150"},"national":{"vehicleClass":"Expres","pattern":"Sp","tier":"150"},"regional":{"vehicleClass":"RS1","pattern":"Os","tier":"150"},"direction":"forward","metric":"scheduled","lineOverrides":{},"hiddenLineIds":[],"visibleCategories":["national","regional","unspecified"]},"display":{"colorMode":"classic","layers":{"border":true,"regions":true,"rivers":true,"highways":true,"municipalities":false},"locale":"cs-CZ","uncategorizedAs":"regional","viewMode":"network","showTimesInNetwork":false},"language":"cs","title":"","subtitle":"","author":"","createdDate":"2026-01-01","legendCorner":"bottomLeft","pngDpi":150,"insets":[{"key":"praha","title":"","anchorMunicipalities":["Praha"],"bbox":null,"corner":"topLeft","size":"S","enabled":true}]}
+          JSON
+
+      - name: Upload the packages
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: packages
+          path: |
+            release/*.zip
+            release/SHA256SUMS.txt
+            release/releaseNotes.md
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload the smoke test data
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: smoke
+          path: release/smoke
+          if-no-files-found: error
+          retention-days: 7
+
+  smokeWindows:
+    name: Smoke test the Windows package
+    needs: [prepare, package]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - name: Download the packages
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          name: packages
+          path: packages
+
+      - name: Download the smoke test data
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          name: smoke
+          path: smoke
+
+      - name: Verify the checksums
+        shell: pwsh
+        run: |
+          foreach ($line in Get-Content packages/SHA256SUMS.txt) {
+            $expected, $name = $line -split '  '
+            $actual = (Get-FileHash "packages/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $expected) { throw "Checksum mismatch of $name" }
+            Write-Output "ok $name"
+          }
+
+      - name: Start the Windows package without any installed Node.js
+        shell: pwsh
+        run: |
+          Expand-Archive "packages/COYPU-Karto-$env:VERSION-win-x64.zip" -DestinationPath app
+          $code = Resolve-Path "app/COYPU Karto/Code"
+          $data = Resolve-Path "smoke/data"
+          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'node.exe')) }) -join ';'
+          if (Get-Command node -ErrorAction SilentlyContinue) { throw "Node.js is still on PATH" }
+          $env:KARTO_LOCAL_CONFIG = Join-Path $PWD "karto.local.json"
+          $process = Start-Process -FilePath cmd.exe -ArgumentList '/c', 'Karto.cmd', '--no-browser', '--port', '47900', '--data', "`"$data`"" -WorkingDirectory $code -RedirectStandardOutput host.log -RedirectStandardError host.err -PassThru
+          $state = $null
+          for ($attempt = 0; $attempt -lt 60 -and -not $state; $attempt++) {
+            try { $state = Invoke-RestMethod -Uri http://127.0.0.1:47900/api/state } catch { Start-Sleep -Seconds 2 }
+          }
+          Get-Content host.log, host.err
+          if (-not $state) { throw "COYPU Karto did not start" }
+          if ($state.lineCount -ne 20) { throw "Expected 20 lines, got $($state.lineCount)" }
+          if ($state.version -ne $env:VERSION) { throw "Expected version $env:VERSION, got $($state.version)" }
+          $headers = @{ Origin = 'http://127.0.0.1:47900' }
+          $job = Get-Content smoke/job.json -Raw
+          foreach ($format in 'png', 'pdf') {
+            $result = Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:47900/api/export/$format" -ContentType 'application/json' -Headers $headers -Body $job -TimeoutSec 180
+            if (-not (Test-Path $result.filePath)) { throw "The $format export is missing" }
+            Write-Output "$format $((Get-Item $result.filePath).Length) bytes"
+          }
+          $html = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:47900/api/export/html -ContentType 'application/json' -Headers $headers -Body '{"name":"smokeMap","controls":"full"}'
+          if ($html.files.Count -ne 3) { throw "The HTML export is incomplete" }
+          Write-Output "html $($html.report.totalBytes) bytes"
+          taskkill /PID $process.Id /T /F | Out-Null
+
+  publish:
+    name: Publish the GitHub release
+    needs: [prepare, package, smokeWindows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      EVENT_NAME: ${{ github.event_name }}
+    steps:
+      - name: Download the packages
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          name: packages
+          path: packages
+
+      - name: Create the release
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "::error::Release v$VERSION already exists, nothing is overwritten"
+            exit 1
+          fi
+          if [ "$EVENT_NAME" != "push" ] && gh api "repos/$GH_REPO/git/ref/tags/v$VERSION" >/dev/null 2>&1; then
+            echo "::error::Tag v$VERSION already exists, push the tag or choose a new version"
+            exit 1
+          fi
+          gh release create "v$VERSION" packages/*.zip packages/SHA256SUMS.txt --target "$GITHUB_SHA" --title "COYPU Karto $VERSION" --notes-file packages/releaseNotes.md
+          gh release view "v$VERSION"

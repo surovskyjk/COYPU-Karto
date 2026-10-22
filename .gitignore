@@ -1,0 +1,73 @@
+# Dependencies and build output
+node_modules/
+Code/dist/
+Code/.cache/
+Code/exports/
+Code/test-results/
+Code/playwright-report/
+*.tsbuildinfo
+
+# Environment files and anything that may hold secrets, never committed
+.env
+.env.*
+*.env
+.envrc
+*.local
+*.local.*
+local.settings.json
+.npmrc
+.yarnrc
+.yarnrc.yml
+.netrc
+.pypirc
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.der
+*.jks
+*.keystore
+*.kdbx
+*.ovpn
+id_rsa*
+id_dsa*
+id_ecdsa*
+id_ed25519*
+*secret*
+*Secret*
+*credential*
+*Credential*
+*password*
+*Password*
+*token*.json
+*apikey*
+*apiKey*
+auth.json
+.aws/
+.ssh/
+.gnupg/
+
+# Python helper environments
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Editors and operating systems
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Generated synthetic test data
+Code/tests/fixtures/synthetic/
+
+# Registries written when tools run on test fixtures
+Code/tests/fixtures/_karto/
+
+# Release packages built by Code/tools/packageRelease.ts
+release/

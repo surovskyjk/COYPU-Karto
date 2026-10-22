@@ -1,0 +1,47 @@
+# Checks every push to main and every pull request: typecheck, lint, secret scan, unit tests, audit, build and end to end tests
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check, build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: Code
+    steps:
+      - name: Check out
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22.22.0
+
+      - name: Install dependencies from the lockfile
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Typecheck, lint, secret scan and unit tests
+        run: npm run check
+
+      - name: Audit runtime dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Build
+        run: npm run build
+
+      - name: End to end tests
+        run: npm run test:e2e
+        env:
+          KARTO_BROWSER: /usr/bin/google-chrome

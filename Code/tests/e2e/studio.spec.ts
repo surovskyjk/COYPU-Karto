@@ -1,0 +1,71 @@
+// End to end tests of the studio: map, LOD, hover inspector, search, metric toggle, composite view and lines overview
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { startHost } from "./hostProcess.ts";
+import type { RunningHost } from "./hostProcess.ts";
+
+let host: RunningHost;
+
+test.beforeAll(async () => {
+  host = await startHost();
+});
+
+test.afterAll(async () => {
+  await host.stop();
+});
+
+// Open the studio and wait until labels were placed
+async function openStudio(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto(`${host.baseUrl}/studio/`);
+  await expect(page.locator(".kartoOverlay text").first()).toBeVisible({ timeout: 20000 });
+}
+
+test("renders the network overview at LOD 1 with travel times and hubs", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await openStudio(page);
+  await expect(page.locator(".kartoLod")).toContainText("1");
+  await expect(page.locator(".kartoOverlay text", { hasText: "Praha hl. n." })).toHaveCount(1);
+  expect(await page.locator(".kartoOverlay text").count()).toBeGreaterThan(30);
+  await expect(page.locator(".kartoLegend")).toContainText("jízdní doba ve směru šipky");
+  expect(errors).toEqual([]);
+});
+
+test("shows the inspection card when hovering a station", async ({ page }) => {
+  await openStudio(page);
+  const marker = page.locator('circle[data-station="st:prahaHlN"]');
+  const box = await marker.boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2);
+  const card = page.locator(".kartoHover.isVisible");
+  await expect(card).toContainText("Praha hl. n.");
+  await expect(card).toContainText("011");
+  await expect(card).toContainText("obyv.");
+  await expect(card.locator(".kartoBadge.isActive").first()).toBeVisible();
+});
+
+test("searches a line number and zooms to it", async ({ page }) => {
+  await openStudio(page);
+  await page.fill(".studioHeaderRight input[type=search]", "92");
+  await expect(page.locator(".kartoSearchResult").first()).toContainText("092");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".kartoLod")).toContainText("3", { timeout: 10000 });
+  await expect(page.locator(".kartoOverlay text", { hasText: "Chlumín" })).toHaveCount(1, { timeout: 10000 });
+});
+
+test("switches to theoretical times shown as m:ss and to the composite view", async ({ page }) => {
+  await openStudio(page);
+  await page.click("text=Teoretická (T_raw-th)");
+  await expect(page.locator(".kartoOverlay text").filter({ hasText: /^\d+:\d{2}$/ }).first()).toBeVisible({ timeout: 10000 });
+  await page.click("text=Podle kategorie tratí");
+  await expect(page.locator(".kartoLegend")).toContainText("Celostátní:");
+  await expect(page.locator(".kartoLegend")).toContainText("Regionální:");
+});
+
+test("lists every data file with its state", async ({ page }) => {
+  await openStudio(page);
+  await page.click(".studioTab >> text=Tratě");
+  await expect(page.locator(".studioTable tbody tr")).toHaveCount(20);
+  await expect(page.locator(".studioState.isOk").first()).toContainText("v pořádku");
+});

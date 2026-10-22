@@ -1,0 +1,36 @@
+{
+  "author": "",
+  "language": "cs",
+  "crsCode": "EPSG:5514",
+  "dataFolder": "../Data/CZ",
+  "exportFolder": "exports",
+  "browserPath": "",
+  "network": {
+    "stationMergeDistanceM": 300,
+    "hubPopulationRank3": 50000,
+    "hubPopulationRank2": 10000,
+    "uncategorizedAs": "regional",
+    "simplifyToleranceM": { "lod1": 150, "lod2": 30, "lod3": 4 }
+  },
+  "lod": {
+    "lod1MinScaleDenominator": 1000000,
+    "lod3MaxScaleDenominator": 350000
+  },
+  "scenario": {
+    "mode": "uniform",
+    "uniform": { "vehicleClass": "BEMU", "pattern": "Os", "tier": "150" },
+    "national": { "vehicleClass": "Expres", "pattern": "Sp", "tier": "150" },
+    "regional": { "vehicleClass": "RS1", "pattern": "Os", "tier": "150" },
+    "direction": "forward",
+    "metric": "scheduled"
+  },
+  "display": {
+    "colorMode": "classic",
+    "viewMode": "travelTimes",
+    "showTimesInNetwork": false,
+    "layers": { "border": true, "regions": true, "rivers": true, "highways": true, "municipalities": false }
+  },
+  "export": {
+    "htmlBudgetKb": 1500
+  }
+}
