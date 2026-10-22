@@ -65,3 +65,6 @@ desktop.ini
 
 # Generated synthetic test data
 Code/tests/fixtures/synthetic/
+
+# Registries written when tools run on test fixtures
+Code/tests/fixtures/_karto/

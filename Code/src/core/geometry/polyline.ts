@@ -88,3 +88,25 @@ export function pointAtFraction(xs: readonly number[], ys: readonly number[], fr
   const angle = last > 0 ? Math.atan2((ys[last] as number) - (ys[last - 1] as number), (xs[last] as number) - (xs[last - 1] as number)) : 0;
   return { x: xs[last] ?? 0, y: ys[last] ?? 0, angle };
 }
+
+// Sub-polyline between two fractions of the planar length, with interpolated end points
+export function sliceByFraction(xs: readonly number[], ys: readonly number[], fromFraction: number, toFraction: number): { xs: number[]; ys: number[] } {
+  const total = polylineLength(xs, ys);
+  const low = total * Math.max(0, Math.min(fromFraction, toFraction));
+  const high = total * Math.min(1, Math.max(fromFraction, toFraction));
+  const start = pointAtFraction(xs, ys, low / Math.max(total, 1e-9));
+  const end = pointAtFraction(xs, ys, high / Math.max(total, 1e-9));
+  const sliceXs = [start.x];
+  const sliceYs = [start.y];
+  let walked = 0;
+  for (let index = 1; index < xs.length; index += 1) {
+    walked += Math.hypot((xs[index] as number) - (xs[index - 1] as number), (ys[index] as number) - (ys[index - 1] as number));
+    if (walked > low && walked < high) {
+      sliceXs.push(xs[index] as number);
+      sliceYs.push(ys[index] as number);
+    }
+  }
+  sliceXs.push(end.x);
+  sliceYs.push(end.y);
+  return { xs: sliceXs, ys: sliceYs };
+}

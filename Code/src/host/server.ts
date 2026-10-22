@@ -161,6 +161,24 @@ export async function startHostServer(catalog: DataCatalog, handlers: ExportHand
       sendJson(response, 200, statePayload(config, await catalog.network(config.crsCode, config.network), catalog.dataFolder));
       return;
     }
+    if (path === "/api/lineAttributes" && request.method === "POST") {
+      const body = (await readJsonBody(request)) as { lineId?: unknown; electrified?: unknown; narrowGauge?: unknown };
+      if (typeof body.lineId !== "string") {
+        sendJson(response, 400, { error: "lineId is required" });
+        return;
+      }
+      const changes: { electrified?: boolean; narrowGauge?: boolean } = {};
+      if (typeof body.electrified === "boolean") changes.electrified = body.electrified;
+      if (typeof body.narrowGauge === "boolean") changes.narrowGauge = body.narrowGauge;
+      try {
+        await catalog.setLineAttributes(body.lineId, changes);
+      } catch (updateError) {
+        sendJson(response, 400, { error: (updateError as Error).message });
+        return;
+      }
+      sendJson(response, 200, statePayload(config, await catalog.network(config.crsCode, config.network), catalog.dataFolder));
+      return;
+    }
     if (path === "/api/settings" && request.method === "POST") {
       const body = (await readJsonBody(request)) as Record<string, unknown>;
       const allowedKeys = ["author", "language", "crsCode", "scenario", "display"];

@@ -3,17 +3,20 @@ import type { Translator } from "../i18n/i18n.ts";
 import type { MessageKey } from "../i18n/i18n.ts";
 import type { CompiledNetwork, LineCategory, PatternKey, TierKey, VehicleClass } from "../model/types.ts";
 import type { ScenarioAssignment, ScenarioState } from "../scenarioResolver.ts";
-import type { Scene } from "./scene.ts";
-import { categoryColors, palette, speedClasses, trackWidth, vehicleColors } from "./styles.ts";
+import { compareNatural } from "../text.ts";
+import type { DisplayState, Scene } from "./scene.ts";
+import { categoryColors, electrificationColors, markerStrokeColor, networkPalette, networkTrackWidth, palette, speedClasses, trackWidth, vehicleColors } from "./styles.ts";
 import type { ColorMode, MarkerKind } from "./styles.ts";
 
 export interface LegendItem {
-  kind: "track" | "marker" | "time" | "note";
+  kind: "track" | "marker" | "time" | "lineNumber" | "note";
   label: string;
   color: string;
   width: number;
   isDashed: boolean;
+  decoration: "ticks" | null;
   markerKind: MarkerKind | null;
+  trackColor: string;
   sampleText: string;
 }
 
@@ -48,7 +51,7 @@ export function vehicleName(vehicleClass: VehicleClass, translator: Translator):
 
 // Item constructor with neutral defaults
 function item(partial: Partial<LegendItem> & Pick<LegendItem, "kind" | "label">): LegendItem {
-  return { color: palette.ink, width: 2, isDashed: false, markerKind: null, sampleText: "", ...partial };
+  return { color: palette.ink, width: 2, isDashed: false, decoration: null, markerKind: null, trackColor: palette.trackBlue, sampleText: "", ...partial };
 }
 
 // Track symbology section for the colour mode, listing only classes present in the scene
@@ -66,6 +69,11 @@ function trackSection(scene: Scene, colorMode: ColorMode, translator: Translator
   if (colorMode === "vehicle") {
     for (const vehicleClass of scene.usedVehicleClasses as VehicleClass[]) items.push(item({ kind: "track", label: vehicleName(vehicleClass, translator), color: vehicleColors[vehicleClass], width: width("regional") }));
   }
+  if (colorMode === "electrification") {
+    const present = new Set(scene.resolved.map((entry) => entry.line.electrified));
+    if (present.has(true)) items.push(item({ kind: "track", label: translator.t("legendElectrified"), color: electrificationColors.electrified, width: width("regional") }));
+    if (present.has(false)) items.push(item({ kind: "track", label: translator.t("legendNonElectrified"), color: electrificationColors.nonElectrified, width: width("regional") }));
+  }
   if (colorMode === "efficiency") {
     let lower = 0;
     for (const speedClass of speedClasses) {
@@ -79,11 +87,28 @@ function trackSection(scene: Scene, colorMode: ColorMode, translator: Translator
   return { title, items };
 }
 
+// Network view track section: main and secondary lines, electrification ticks, narrow gauge and line numbers present in the scene
+function networkTrackSection(scene: Scene, translator: Translator): LegendSection {
+  const items: LegendItem[] = [];
+  const bases = scene.tracks.filter((track) => track.segment === null && !track.isHidden);
+  const secondaryWidth = networkTrackWidth(false, scene.lod);
+  const base = { kind: "track" as const, color: networkPalette.track };
+  if (bases.some((track) => track.category === "national")) items.push(item({ ...base, label: translator.t("legendMainLine"), width: networkTrackWidth(true, scene.lod) }));
+  if (bases.some((track) => track.category !== "national")) items.push(item({ ...base, label: translator.t("legendSecondaryLine"), width: secondaryWidth }));
+  if (bases.some((track) => track.decoration === "ticks")) items.push(item({ ...base, label: translator.t("legendElectrified"), width: secondaryWidth, decoration: "ticks" }));
+  if (bases.some((track) => track.isDashed)) items.push(item({ ...base, label: translator.t("legendNarrowGauge"), width: secondaryWidth * 0.75, isDashed: true }));
+  const numbers = scene.lineNumberLabels.map((label) => label.text).sort(compareNatural);
+  if (numbers.length > 0) items.push(item({ kind: "lineNumber", label: translator.t("legendLineNumber"), color: networkPalette.lineNumber, sampleText: numbers[0] as string }));
+  return { title: translator.t("legendNetwork"), items };
+}
+
 // Station hierarchy section with the marker kinds present in the scene
 function stationSection(scene: Scene, translator: Translator): LegendSection {
   const present = new Set(scene.stations.map((symbol) => symbol.kind));
   const order: Array<[MarkerKind, MessageKey]> = [["hub3", "legendHub3"], ["hub2", "legendHub2"], ["sp", "legendSp"], ["os", "legendOs"], ["pass", "legendPass"]];
-  return { title: translator.t("hoverStopClass"), items: order.filter(([kind]) => present.has(kind)).map(([kind, key]) => item({ kind: "marker", label: translator.t(key), markerKind: kind })) };
+  const trackColor = scene.viewMode === "network" ? networkPalette.track : palette.trackBlue;
+  const labelOf = (kind: MarkerKind, key: MessageKey) => (scene.viewMode === "network" && kind === "sp" ? translator.t("legendStation") : translator.t(key));
+  return { title: translator.t("hoverStopClass"), items: order.filter(([kind]) => present.has(kind)).map(([kind, key]) => item({ kind: "marker", label: labelOf(kind, key), markerKind: kind, color: markerStrokeColor(kind, scene.viewMode), trackColor })) };
 }
 
 // Travel time and scenario rule notes
@@ -114,7 +139,12 @@ function ruleSection(network: CompiledNetwork, scene: Scene, state: ScenarioStat
   return { title: translator.t("fieldMetric"), items };
 }
 
-// Complete legend of the current scene
-export function buildLegend(network: CompiledNetwork, scene: Scene, state: ScenarioState, colorMode: ColorMode, translator: Translator): LegendSection[] {
-  return [trackSection(scene, colorMode, translator), stationSection(scene, translator), ruleSection(network, scene, state, translator)].filter((section) => section.items.length > 0);
+// Complete legend of the current scene, the network view lists travel time rules only while times are shown
+export function buildLegend(network: CompiledNetwork, scene: Scene, state: ScenarioState, display: DisplayState, translator: Translator): LegendSection[] {
+  if (scene.viewMode === "network") {
+    const sections = [networkTrackSection(scene, translator), stationSection(scene, translator)];
+    if (display.showTimesInNetwork) sections.push(ruleSection(network, scene, state, translator));
+    return sections.filter((section) => section.items.length > 0);
+  }
+  return [trackSection(scene, display.colorMode, translator), stationSection(scene, translator), ruleSection(network, scene, state, translator)].filter((section) => section.items.length > 0);
 }

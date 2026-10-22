@@ -50,7 +50,7 @@ function fromTenths(value: number): number | null {
 }
 
 type EncodedScenario = [string, string, string, string, string, number, number, number, string, string, string, number[]];
-type EncodedLine = [string, string, string, number, number, string, string, string, string, string, Record<string, [number[], number[], number[]]>, Array<[string, number, number, number, number]>, EncodedScenario[], ScheduleSettings | null, string[]];
+type EncodedLine = [string, string, string, number, number, string, string, string, string, string, Record<string, [number[], number[], number[]]>, Array<[string, number, number, number, number]>, EncodedScenario[], ScheduleSettings | null, string[], number?];
 type EncodedStation = [string, string, number, number, string, number, number[], number, number];
 
 export interface EncodedNetwork {
@@ -78,7 +78,7 @@ export function encodeNetwork(network: CompiledNetwork, includeLod3: boolean): E
       for (const leg of scenario.legs) legs.push(stopIndex.get(leg.fromStopId) ?? missingValue, stopIndex.get(leg.toStopId) ?? missingValue, Math.round(leg.fromStationingKm * 1000), Math.round(leg.toStationingKm * 1000), Math.round(leg.lengthKm * 1000), tenths(leg.rawRunS), tenths(leg.scheduledRunS), tenths(leg.dwellAtToS));
       return [scenario.tier, scenario.vehicleClass, scenario.pattern, scenario.direction, scenario.status, tenths(scenario.rawOriginDestS), tenths(scenario.scheduledOriginDestS), scenario.isLegRoundingRelaxed ? 1 : 0, scenario.vehicleName, scenario.directionLabel, `${scenario.originStopId ?? ""}|${scenario.destinationStopId ?? ""}`, legs];
     });
-    return [line.lineId, line.lineNumber, line.lineName, categoryCodes.indexOf(line.category), Math.round(line.lengthKm * 1000), line.sourceFile, line.status, line.travelTimesStatus, line.generatedAt, line.coypuVersion, geometry, stops, scenarios, line.scheduleSettings, line.tiers];
+    return [line.lineId, line.lineNumber, line.lineName, categoryCodes.indexOf(line.category), Math.round(line.lengthKm * 1000), line.sourceFile, line.status, line.travelTimesStatus, line.generatedAt, line.coypuVersion, geometry, stops, scenarios, line.scheduleSettings, line.tiers, (line.electrified ? 1 : 0) | (line.narrowGauge ? 2 : 0)];
   });
   const stations = network.stations.map((station): EncodedStation => [station.stationId, station.name, station.x, station.y, station.municipalityName, station.population ?? missingValue, station.lineIds.map((lineId) => lineIndex.get(lineId) ?? missingValue).filter((index) => index >= 0), (station.isJunction ? 1 : 0) | (station.isExStop ? 2 : 0) | (station.isSpStop ? 4 : 0), station.hubRank]);
   return { codecVersion, crs: network.crs, bbox: network.bbox, dataDate: network.dataDate, coypuVersions: network.coypuVersions, contentHash: network.contentHash, stations, lines };
@@ -89,7 +89,7 @@ export function decodeNetwork(encoded: EncodedNetwork): CompiledNetwork {
   const lineIds = encoded.lines.map((line) => line[0]);
   const stationIds = encoded.stations.map((station) => station[0]);
   const lines: NetworkLine[] = encoded.lines.map((encodedLine) => {
-    const [lineId, lineNumber, lineName, categoryIndex, lengthM, sourceFile, status, travelTimesStatus, generatedAt, coypuVersion, geometry, encodedStops, encodedScenarios, scheduleSettings, tiers] = encodedLine;
+    const [lineId, lineNumber, lineName, categoryIndex, lengthM, sourceFile, status, travelTimesStatus, generatedAt, coypuVersion, geometry, encodedStops, encodedScenarios, scheduleSettings, tiers, flags = 0] = encodedLine;
     const lod2 = decodePolyline(geometry["lod2"] as [number[], number[], number[]]);
     const stops: LineStop[] = encodedStops.map(([stopId, stationIndex, stationingM, dwellS, flags]) => ({ stopId, stationId: stationIds[stationIndex] ?? "", stopName: "", stationingKm: stationingM / 1000, dwellTimeS: dwellS, stopInOs: (flags & 1) !== 0, stopInSp: (flags & 2) !== 0, stopInEx: (flags & 4) !== 0 }));
     const stopIdAt = (index: number) => (encodedStops[index] as [string, number, number, number, number] | undefined)?.[0] ?? "";
@@ -101,7 +101,7 @@ export function decodeNetwork(encoded: EncodedNetwork): CompiledNetwork {
       }
       return { scenarioKey: `${tier}|${vehicleClass}|${pattern}|${direction}`, tier: tier as TierKey, vehicleClass: vehicleClass as VehicleClass, vehicleName, pattern: pattern as PatternKey, direction: direction as DirectionKey, status: scenarioStatus, directionLabel, originStopId: originStopId || null, destinationStopId: destinationStopId || null, rawOriginDestS: fromTenths(rawOd), scheduledOriginDestS: fromTenths(scheduledOd), isLegRoundingRelaxed: relaxed === 1, legs: decodedLegs };
     });
-    return { lineId, lineNumber, lineName, category: categoryCodes[categoryIndex] ?? "unspecified", lengthKm: lengthM / 1000, sourceFile, status: status as FileStatus, travelTimesStatus, generatedAt, coypuVersion, geometry: { lod1: decodePolyline(geometry["lod1"] as [number[], number[], number[]]), lod2, lod3: geometry["lod3"] ? decodePolyline(geometry["lod3"]) : lod2 }, stops, scenarios, scheduleSettings, tiers: tiers as TierKey[] };
+    return { lineId, lineNumber, lineName, category: categoryCodes[categoryIndex] ?? "unspecified", lengthKm: lengthM / 1000, sourceFile, status: status as FileStatus, travelTimesStatus, generatedAt, coypuVersion, geometry: { lod1: decodePolyline(geometry["lod1"] as [number[], number[], number[]]), lod2, lod3: geometry["lod3"] ? decodePolyline(geometry["lod3"]) : lod2 }, stops, scenarios, scheduleSettings, tiers: tiers as TierKey[], electrified: (flags & 1) !== 0, narrowGauge: (flags & 2) !== 0 };
   });
   const stations: NetworkStation[] = encoded.stations.map(([stationId, name, x, y, municipalityName, population, lineIndexes, flags, hubRank]) => ({ stationId, name, x, y, municipalityName, population: population === missingValue ? null : population, lineIds: lineIndexes.map((index) => lineIds[index] ?? ""), isJunction: (flags & 1) !== 0, isExStop: (flags & 2) !== 0, isSpStop: (flags & 4) !== 0, hubRank }));
   const stationNames = new Map(stations.map((station) => [station.stationId, station.name]));

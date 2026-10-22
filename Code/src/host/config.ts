@@ -33,7 +33,7 @@ export interface KartoConfig {
   network: NetworkSettings;
   lod: LodSettings;
   scenario: Omit<ScenarioState, "lineOverrides" | "hiddenLineIds" | "visibleCategories">;
-  display: { colorMode: string; layers: Record<string, boolean> };
+  display: { colorMode: string; layers: Record<string, boolean>; viewMode: string; showTimesInNetwork: boolean };
   export: { htmlBudgetKb: number };
 }
 

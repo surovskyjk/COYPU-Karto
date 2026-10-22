@@ -15,7 +15,7 @@ import type { TimedSegment } from "../core/travelTimes.ts";
 import { paintScene } from "./canvasPainter.ts";
 import { h } from "./dom.ts";
 import { DomTextMeasurer } from "./domMeasurer.ts";
-import { segmentCard, stationCard } from "./hoverCard.ts";
+import { lineCard, segmentCard, stationCard } from "./hoverCard.ts";
 
 export interface MapViewOptions {
   translator: Translator;
@@ -23,7 +23,7 @@ export interface MapViewOptions {
   styleHost: HTMLElement | ShadowRoot;
 }
 
-type HoverTarget = { kind: "station"; stationId: string } | { kind: "segment"; segment: TimedSegment } | null;
+type HoverTarget = { kind: "station"; stationId: string } | { kind: "segment"; segment: TimedSegment } | { kind: "line"; lineId: string } | null;
 
 const labelDelayMs = 140;
 const minMetresPerPixel = 4;
@@ -322,7 +322,7 @@ export class MapView {
     this.lodBadge.textContent = this.translator.t("lodLabel", { lod: scene.lod });
   }
 
-  // Hit test stations, labels and track segments at a screen point
+  // Hit test stations, labels, track segments and whole lines at a screen point
   private hitTest(x: number, y: number): HoverTarget {
     const layout = this.layout;
     if (!layout || this.overlay.classList.contains("isMoving")) return null;
@@ -336,15 +336,19 @@ export class MapView {
       if (x >= text.box.x0 && x <= text.box.x1 && y >= text.box.y0 && y <= text.box.y1) {
         if (text.stationId) return { kind: "station", stationId: text.stationId };
         if (text.segment) return { kind: "segment", segment: text.segment };
+        if (text.lineId) return { kind: "line", lineId: text.lineId };
       }
     }
     let bestSegment: { segment: TimedSegment; distance: number } | null = null;
+    let bestLine: { lineId: string; distance: number } | null = null;
     for (const track of layout.screenTracks) {
-      if (!track.segment) continue;
       const distance = distanceToPolyline(x, y, track.xs, track.ys);
-      if (distance <= track.width / 2 + 5 && (!bestSegment || distance < bestSegment.distance)) bestSegment = { segment: track.segment, distance };
+      if (distance > track.width / 2 + 5) continue;
+      if (track.segment && (!bestSegment || distance < bestSegment.distance)) bestSegment = { segment: track.segment, distance };
+      if (!track.segment && (!bestLine || distance < bestLine.distance)) bestLine = { lineId: track.lineId, distance };
     }
-    return bestSegment ? { kind: "segment", segment: bestSegment.segment } : null;
+    if (bestSegment) return { kind: "segment", segment: bestSegment.segment };
+    return bestLine ? { kind: "line", lineId: bestLine.lineId } : null;
   }
 
   // Show or hide the hover card for the target near the pointer
@@ -363,6 +367,9 @@ export class MapView {
       if (target.kind === "station") {
         const station = this.network.stations.find((candidate) => candidate.stationId === target.stationId);
         if (station) this.hoverCard.append(stationCard(station, this.network, this.translator));
+      } else if (target.kind === "line") {
+        const line = this.network.lines.find((candidate) => candidate.lineId === target.lineId);
+        if (line) this.hoverCard.append(lineCard(line, this.translator));
       } else {
         const resolved = this.scene?.resolved.find((entry) => entry.line.lineId === target.segment.lineId);
         this.hoverCard.append(segmentCard(target.segment, resolved, this.translator));

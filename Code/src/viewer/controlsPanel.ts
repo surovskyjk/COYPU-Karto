@@ -4,7 +4,7 @@ import type { BasemapLayerKey, CompiledNetwork, LineCategory, PatternKey, Projec
 import { basemapLayerKeys, patternKeys, tierKeys, vehicleClasses } from "../core/model/types.ts";
 import type { DisplayState } from "../core/render/scene.ts";
 import { colorModes } from "../core/render/styles.ts";
-import type { ColorMode } from "../core/render/styles.ts";
+import type { ColorMode, ViewMode } from "../core/render/styles.ts";
 import type { DirectionMode, ScenarioAssignment, ScenarioState } from "../core/scenarioResolver.ts";
 import { fieldRow, h, segmented, selectBox } from "./dom.ts";
 
@@ -18,7 +18,7 @@ export interface ControlsContext {
 }
 
 const layerMessages: Record<BasemapLayerKey, MessageKey> = { border: "layerBorder", regions: "layerRegions", rivers: "layerRivers", highways: "layerHighways", municipalities: "layerMunicipalities" };
-const colorMessages: Record<ColorMode, MessageKey> = { classic: "colorClassic", category: "colorCategory", vehicle: "colorVehicle", efficiency: "colorEfficiency" };
+const colorMessages: Record<ColorMode, MessageKey> = { classic: "colorClassic", category: "colorCategory", vehicle: "colorVehicle", efficiency: "colorEfficiency", electrification: "colorElectrification" };
 
 // Tiers present in the loaded network, all tiers when nothing is loaded
 function availableTiers(network: CompiledNetwork | null): TierKey[] {
@@ -49,6 +49,24 @@ export function buildControlsPanel(context: ControlsContext): HTMLElement {
   const render = () => {
     const t = context.translator.t;
     panel.innerHTML = "";
+    const viewMode: ViewMode = display.viewMode ?? "travelTimes";
+    const viewSection = h("div", { className: "kartoSection" }, [h("div", { className: "kartoSectionTitle", text: t("fieldView") })]);
+    viewSection.append(segmented([["travelTimes", t("viewTravelTimes")], ["network", t("viewNetwork")]], viewMode, (value) => {
+      display = { ...display, viewMode: value as ViewMode };
+      emit();
+      render();
+    }));
+    if (viewMode === "network") {
+      const timesInput = h("input", { attributes: { type: "checkbox" } });
+      timesInput.checked = display.showTimesInNetwork === true;
+      timesInput.addEventListener("change", () => {
+        display = { ...display, showTimesInNetwork: timesInput.checked };
+        emit();
+        render();
+      });
+      viewSection.append(h("label", { className: "kartoCheck" }, [timesInput, h("span", { text: t("showTimesInNetwork") })]));
+    }
+    panel.append(viewSection);
     const scenarioSection = h("div", { className: "kartoSection" }, [h("div", { className: "kartoSectionTitle", text: t("panelScenario") })]);
     scenarioSection.append(segmented([["uniform", t("scenarioUniform")], ["composite", t("scenarioComposite")]], scenario.mode, (value) => {
       scenario = { ...scenario, mode: value as ScenarioState["mode"] };
@@ -63,7 +81,7 @@ export function buildControlsPanel(context: ControlsContext): HTMLElement {
     }
     scenarioSection.append(fieldRow(t("fieldMetric"), segmented([["scheduled", t("metricScheduled")], ["raw", t("metricRaw")]], scenario.metric, (value) => { scenario = { ...scenario, metric: value as TimeMetric }; emit(); })));
     scenarioSection.append(fieldRow(t("fieldDirection"), selectBox([["forward", t("directionForward")], ["reverse", t("directionReverse")], ["both", t("directionBoth")]], scenario.direction, (value) => { scenario = { ...scenario, direction: value as DirectionMode }; emit(); })));
-    panel.append(scenarioSection);
+    if (viewMode === "travelTimes" || display.showTimesInNetwork) panel.append(scenarioSection);
 
     const displaySection = h("div", { className: "kartoSection" }, [h("div", { className: "kartoSectionTitle", text: t("panelDisplay") })]);
     const categoryChecks = h("div");
@@ -79,7 +97,7 @@ export function buildControlsPanel(context: ControlsContext): HTMLElement {
       categoryChecks.append(h("label", { className: "kartoCheck" }, [input, h("span", { text: t(key) })]));
     }
     displaySection.append(fieldRow(t("fieldVisibleCategories"), categoryChecks));
-    displaySection.append(fieldRow(t("fieldColorMode"), selectBox(colorModes.map((mode): [string, string] => [mode, t(colorMessages[mode])]), display.colorMode, (value) => { display = { ...display, colorMode: value as ColorMode }; emit(); })));
+    if (viewMode === "travelTimes") displaySection.append(fieldRow(t("fieldColorMode"), selectBox(colorModes.map((mode): [string, string] => [mode, t(colorMessages[mode])]), display.colorMode, (value) => { display = { ...display, colorMode: value as ColorMode }; emit(); })));
     panel.append(displaySection);
 
     const layerSection = h("div", { className: "kartoSection" }, [h("div", { className: "kartoSectionTitle", text: t("panelLayers") })]);

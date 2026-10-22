@@ -11,7 +11,7 @@ import { fontFaceCss, preloadFonts } from "../viewer/fontFaceCss.ts";
 declare global {
   interface Window {
     kartoPrintReady?: boolean;
-    kartoPrintReport?: { droppedTimeCount: number; trueScale: number; lod: number; error?: string };
+    kartoPrintReport?: { droppedTimeCount: number; trueScale: number; lod: number; insetTitles: string[]; skippedInsets: string[]; error?: string };
   }
 }
 
@@ -47,13 +47,13 @@ async function main(): Promise<void> {
   document.head.append(pageStyle);
   root.innerHTML = result.svg;
   document.title = `COYPU Karto – ${job.paper} 1:${Math.round(result.trueScale)}`;
-  window.kartoPrintReport = { droppedTimeCount: result.droppedTimeCount, trueScale: result.trueScale, lod: result.lod };
+  window.kartoPrintReport = { droppedTimeCount: result.droppedTimeCount, trueScale: result.trueScale, lod: result.lod, insetTitles: result.insetTitles, skippedInsets: result.skippedInsets };
   window.kartoPrintReady = true;
   if (isPreview) window.parent.postMessage({ kind: "kartoPrintPreview", report: window.kartoPrintReport }, location.origin);
 }
 
 main().catch((error: Error) => {
-  window.kartoPrintReport = { droppedTimeCount: 0, trueScale: 0, lod: 0, error: error.message };
+  window.kartoPrintReport = { droppedTimeCount: 0, trueScale: 0, lod: 0, insetTitles: [], skippedInsets: [], error: error.message };
   window.kartoPrintReady = true;
   const root = document.getElementById("printRoot");
   if (root) root.textContent = error.message;

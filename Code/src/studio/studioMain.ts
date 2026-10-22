@@ -1,16 +1,15 @@
 // Studio application: map inspection, print composer with PDF and PNG export, HTML export for Elementor and data overview
 import { createTranslator } from "../core/i18n/i18n.ts";
 import type { MessageKey, Translator } from "../core/i18n/i18n.ts";
-import type { Bbox, CompiledNetwork, FileReport, FileStatus, LineCategory, PatternKey, ProjectedBasemap, TierKey, VehicleClass } from "../core/model/types.ts";
-import { patternKeys, vehicleClasses } from "../core/model/types.ts";
-import type { LegendCorner, PaperName, PrintJob } from "../core/print/printJob.ts";
-import { niceScaleDenominators } from "../core/print/printJob.ts";
+import type { Bbox, CompiledNetwork, FileReport, LineAttributes, LineCategory, ProjectedBasemap, TierKey } from "../core/model/types.ts";
+import type { InsetSize, InsetSpec, LegendCorner, PaperName, PrintJob } from "../core/print/printJob.ts";
+import { defaultInsets, niceScaleDenominators } from "../core/print/printJob.ts";
 import { buildLegend } from "../core/render/legendModel.ts";
 import type { DisplayState, Scene } from "../core/render/scene.ts";
 import type { ColorMode } from "../core/render/styles.ts";
 import { viewBbox } from "../core/render/view.ts";
 import type { LodThresholds } from "../core/render/view.ts";
-import { assignmentForLine, defaultScenarioState } from "../core/scenarioResolver.ts";
+import { defaultScenarioState } from "../core/scenarioResolver.ts";
 import type { ScenarioState } from "../core/scenarioResolver.ts";
 import { buildSearchIndex } from "../core/search.ts";
 import type { SearchEntry } from "../core/search.ts";
@@ -21,6 +20,8 @@ import { buildLegendView } from "../viewer/legendView.ts";
 import { MapView } from "../viewer/mapView.ts";
 import { buildSearchBox } from "../viewer/searchBox.ts";
 import { viewerCss } from "../viewer/viewerCss.ts";
+import { LinesTable } from "./linesTable.ts";
+import type { LinesTableContext } from "./linesTable.ts";
 import { studioCss } from "./studioCss.ts";
 
 interface HostState {
@@ -31,7 +32,7 @@ interface HostState {
     crsCode: string;
     lod: LodThresholds;
     scenario: Omit<ScenarioState, "lineOverrides" | "hiddenLineIds" | "visibleCategories"> & Partial<ScenarioState>;
-    display: { colorMode: string; layers: Record<string, boolean> };
+    display: { colorMode: string; layers: Record<string, boolean>; viewMode?: string; showTimesInNetwork?: boolean };
     network: { uncategorizedAs: LineCategory };
     export: { htmlBudgetKb: number };
   };
@@ -44,7 +45,7 @@ interface HostState {
   contentHash: string;
 }
 
-type TabKey = "map" | "print" | "html" | "data";
+type TabKey = "map" | "print" | "html" | "lines";
 
 // GET a JSON resource from the local host
 async function getJson<T>(url: string): Promise<T> {
@@ -76,8 +77,6 @@ function today(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
-const statusMessages: Record<FileStatus, MessageKey> = { ok: "statusOk", stale: "statusStale", missing: "statusMissing", noDataset: "statusNoDataset", invalid: "statusInvalid" };
-
 class Studio {
   private state!: HostState;
   private translator!: Translator;
@@ -92,12 +91,15 @@ class Studio {
   private readonly tabButtons = new Map<TabKey, HTMLButtonElement>();
   private readonly sidePanel = h("div");
   private readonly legendHost = h("div");
-  private readonly dataHost = h("div", { className: "studioData" });
+  private linesTable: LinesTable | null = null;
   private readonly toast = h("div", { className: "studioToast", attributes: { role: "status" } });
   private printFrame!: HTMLIFrameElement;
   private printStatus!: HTMLDivElement;
   private htmlStatus!: HTMLDivElement;
   private printJob!: PrintJob;
+  private insetsTouched = false;
+  private readonly insetsHost = h("div", { className: "studioInsets" });
+  private printTitleInput: HTMLInputElement | null = null;
   private htmlPreset: Record<string, unknown> = {};
 
   // Load everything and build the interface
@@ -109,7 +111,8 @@ class Studio {
     this.translator = createTranslator(this.state.config.language);
     document.documentElement.lang = this.translator.language;
     this.scenario = { ...defaultScenarioState, ...this.state.config.scenario };
-    this.display = { colorMode: this.state.config.display.colorMode as ColorMode, layers: { ...defaultScenarioDisplayLayers(), ...this.state.config.display.layers }, locale: this.translator.locale, uncategorizedAs: this.state.config.network.uncategorizedAs };
+    const configDisplay = this.state.config.display;
+    this.display = { colorMode: configDisplay.colorMode as ColorMode, layers: { ...defaultScenarioDisplayLayers(), ...configDisplay.layers }, locale: this.translator.locale, uncategorizedAs: this.state.config.network.uncategorizedAs, viewMode: configDisplay.viewMode === "network" ? "network" : "travelTimes", showTimesInNetwork: configDisplay.showTimesInNetwork === true };
     await this.loadData();
     await preloadFonts();
     this.printJob = this.defaultPrintJob();
@@ -130,14 +133,14 @@ class Studio {
 
   // Persist scenario and display choices into the untracked local configuration
   private readonly saveSettings = debounce(() => {
-    void postJson("/api/settings", { scenario: this.scenario, display: { colorMode: this.display.colorMode, layers: this.display.layers } }).catch(() => undefined);
+    void postJson("/api/settings", { scenario: this.scenario, display: { colorMode: this.display.colorMode, layers: this.display.layers, viewMode: this.display.viewMode, showTimesInNetwork: this.display.showTimesInNetwork } }).catch(() => undefined);
   }, 800);
 
   // Header, sidebar and tab panes
   private buildLayout(root: HTMLElement): void {
     const t = this.translator.t;
     const tabs = h("nav", { className: "studioTabs", attributes: { role: "tablist" } });
-    const tabTitles: Array<[TabKey, MessageKey]> = [["map", "tabMap"], ["print", "tabPrint"], ["html", "tabHtml"], ["data", "tabData"]];
+    const tabTitles: Array<[TabKey, MessageKey]> = [["map", "tabMap"], ["lines", "tabLines"], ["print", "tabPrint"], ["html", "tabHtml"]];
     for (const [key, title] of tabTitles) {
       const button = h("button", { className: `studioTab${key === this.activeTab ? " isActive" : ""}`, text: t(title), attributes: { type: "button", role: "tab" }, onClick: () => this.showTab(key) });
       this.tabButtons.set(key, button);
@@ -164,17 +167,19 @@ class Studio {
     this.mapView.onSceneChange((scene) => this.renderLegend(scene));
     this.buildPrintPane(this.panes.get("print") as HTMLDivElement);
     this.buildHtmlPane(this.panes.get("html") as HTMLDivElement);
-    (this.panes.get("data") as HTMLDivElement).append(this.dataHost);
-    this.renderDataPane();
+    this.linesTable = new LinesTable(this.linesContext());
+    (this.panes.get("lines") as HTMLDivElement).append(this.linesTable.root);
   }
 
   // Scenario controls in the sidebar
   private rebuildSidePanel(): void {
     this.sidePanel.innerHTML = "";
     this.sidePanel.append(buildControlsPanel({ translator: this.translator, network: this.network, basemap: this.basemap, scenario: this.scenario, display: this.display, onChange: (scenario, display) => {
+      const isViewChange = display.viewMode !== this.display.viewMode;
       this.scenario = scenario;
       this.display = display;
       this.mapView.setState(scenario, display);
+      if (isViewChange) this.followViewMode();
       this.saveSettings();
       this.refreshPrintPreview();
       this.refreshHtmlReport();
@@ -186,13 +191,14 @@ class Studio {
     this.scenario = scenario;
     this.mapView.setState(this.scenario, this.display);
     this.rebuildSidePanel();
+    this.renderLinesTable();
     this.saveSettings();
   }
 
   // Legend of the current map scene
   private renderLegend(scene: Scene): void {
     this.legendHost.innerHTML = "";
-    this.legendHost.append(h("div", { className: "kartoSection" }, [h("div", { className: "kartoSectionTitle", text: this.translator.t("panelLegend") }), buildLegendView(buildLegend(this.network, scene, this.scenario, this.display.colorMode, this.translator))]));
+    this.legendHost.append(h("div", { className: "kartoSection" }, [h("div", { className: "kartoSectionTitle", text: this.translator.t("panelLegend") }), buildLegendView(buildLegend(this.network, scene, this.scenario, this.display, this.translator))]));
   }
 
   // Switch the visible tab
@@ -223,7 +229,7 @@ class Studio {
         await this.loadData();
         this.mapView.setData(this.network, this.basemap, false);
         this.rebuildSidePanel();
-        this.renderDataPane();
+        this.renderLinesTable();
         this.showToast(this.translator.t("dataChanged"));
       })();
     });
@@ -238,7 +244,64 @@ class Studio {
 
   // Print job defaults
   private defaultPrintJob(): PrintJob {
-    return { paper: "A3", orientation: "landscape", customWidthMm: 500, customHeightMm: 350, marginMm: 10, crsCode: this.state.config.crsCode, extent: null, scaleMode: "fit", fixedScaleDenominator: 1000000, snapToNiceScale: true, lod: 0, scenario: this.scenario, display: this.display, language: this.translator.language, title: "", subtitle: "", author: this.state.config.author, createdDate: today(), legendCorner: "bottomLeft", pngDpi: 300 };
+    return { paper: "A3", orientation: "landscape", customWidthMm: 500, customHeightMm: 350, marginMm: 10, crsCode: this.state.config.crsCode, extent: null, scaleMode: "fit", fixedScaleDenominator: 1000000, snapToNiceScale: true, lod: 0, scenario: this.scenario, display: this.display, language: this.translator.language, title: "", subtitle: "", author: this.state.config.author, createdDate: today(), legendCorner: "bottomLeft", pngDpi: 300, insets: defaultInsets(this.display.viewMode === "network") };
+  }
+
+  // Default insets and the title placeholder follow the view mode until the user edits the insets
+  private followViewMode(): void {
+    const isNetwork = this.display.viewMode === "network";
+    if (!this.insetsTouched) {
+      for (const inset of this.printJob.insets ?? []) inset.enabled = isNetwork;
+      this.renderInsets();
+    }
+    if (this.printTitleInput) this.printTitleInput.placeholder = this.translator.t(isNetwork ? "printTitleNetwork" : "printTitleDefault");
+  }
+
+  // Inset rows of the print composer: enable, title, corner, size and removal of custom insets
+  private renderInsets(): void {
+    const t = this.translator.t;
+    const insets = this.printJob.insets ?? [];
+    const defaultTitles: Record<string, MessageKey> = { praha: "insetPraha", brno: "insetBrno", ostravsko: "insetOstravsko" };
+    const changed = () => {
+      this.insetsTouched = true;
+      this.refreshPrintPreview();
+    };
+    this.insetsHost.innerHTML = "";
+    insets.forEach((inset: InsetSpec, index) => {
+      const enabled = h("input", { attributes: { type: "checkbox", "aria-label": `${t("printInsets")} ${inset.title || t(defaultTitles[inset.key] ?? "insetCustom")}` } });
+      enabled.checked = inset.enabled;
+      enabled.addEventListener("change", () => {
+        inset.enabled = enabled.checked;
+        changed();
+      });
+      const title = h("input", { className: "studioInput", attributes: { type: "text", placeholder: t(defaultTitles[inset.key] ?? "insetCustom") } });
+      title.value = inset.title;
+      title.addEventListener("input", () => {
+        inset.title = title.value;
+        changed();
+      });
+      const corner = selectBox([["topLeft", "↖"], ["topRight", "↗"], ["bottomLeft", "↙"], ["bottomRight", "↘"]], inset.corner, (value) => {
+        inset.corner = value as LegendCorner;
+        changed();
+      });
+      const size = selectBox([["S", t("insetSizeS")], ["M", t("insetSizeM")], ["L", t("insetSizeL")]], inset.size, (value) => {
+        inset.size = value as InsetSize;
+        changed();
+      });
+      const remove = defaultTitles[inset.key] ? h("span") : h("button", { className: "studioIconButton", text: "✕", attributes: { type: "button", title: t("insetRemove"), "aria-label": t("insetRemove") }, onClick: () => {
+        insets.splice(index, 1);
+        this.renderInsets();
+        changed();
+      } });
+      this.insetsHost.append(h("div", { className: "studioInsetRow" }, [enabled, title, corner, size, remove]));
+    });
+    this.insetsHost.append(h("button", { className: "studioButton isSecondary", text: t("insetAdd"), attributes: { type: "button" }, onClick: () => {
+      const count = insets.filter((inset) => inset.key.startsWith("custom")).length + 1;
+      insets.push({ key: `custom${Date.now().toString(36)}`, title: `${t("insetCustom")} ${count}`, anchorMunicipalities: [], bbox: viewBbox(this.mapView.getView()), corner: "bottomRight", size: "M", enabled: true });
+      this.printJob.insets = insets;
+      this.renderInsets();
+      changed();
+    } }));
   }
 
   // Print composer settings and live preview
@@ -267,13 +330,16 @@ class Studio {
       fieldRow(t("printLod"), selectBox([["0", t("printLodAuto")], ["1", "LOD 1"], ["2", "LOD 2"], ["3", "LOD 3"]], "0", (value) => update({ lod: Number(value) as PrintJob["lod"] }))),
       fieldRow(t("panelLegend"), selectBox([["bottomLeft", "↙"], ["bottomRight", "↘"], ["topLeft", "↖"], ["topRight", "↗"]], job.legendCorner, (value) => update({ legendCorner: value as LegendCorner }))),
       h("button", { className: "studioButton isSecondary", text: t("printUseView"), attributes: { type: "button" }, onClick: () => update({ extent: viewBbox(this.mapView.getView()) }) }),
-      fieldRow(t("printTitle"), textInput(job.title, (value) => update({ title: value }), t("printTitleDefault"))),
+      fieldRow(t("printTitle"), this.printTitleInput = textInput(job.title, (value) => update({ title: value }), t(this.display.viewMode === "network" ? "printTitleNetwork" : "printTitleDefault"))),
       fieldRow(t("printSubtitle"), textInput(job.subtitle, (value) => update({ subtitle: value }))),
       h("div", { className: "studioRow2" }, [
         fieldRow(t("printAuthor"), textInput(job.author, (value) => update({ author: value }))),
         fieldRow(t("printCreated"), textInput(job.createdDate, (value) => update({ createdDate: value }))),
       ]),
       fieldRow(t("printDpi"), selectBox([["150", "150 dpi"], ["300", "300 dpi"], ["600", "600 dpi"]], String(job.pngDpi), (value) => update({ pngDpi: Number(value) }))),
+      h("div", { className: "studioH2 isSpaced", text: t("printInsets") }),
+      h("p", { className: "kartoHint", text: t("insetHint") }),
+      this.insetsHost,
       h("div", {}, [
         h("button", { className: "studioButton", text: t("printExportPdf"), attributes: { type: "button" }, onClick: () => void this.exportPrint("pdf") }),
         h("button", { className: "studioButton", text: t("printExportPng"), attributes: { type: "button" }, onClick: () => void this.exportPrint("png") }),
@@ -281,12 +347,14 @@ class Studio {
     ]);
     this.printStatus = h("div", { className: "studioStatus", attributes: { "aria-live": "polite" } });
     form.append(this.printStatus);
+    this.renderInsets();
     this.printFrame = h("iframe", { attributes: { title: t("printPreview") } });
     window.addEventListener("message", (event) => {
       if (event.origin !== location.origin || (event.data as { kind?: string }).kind !== "kartoPrintPreview") return;
-      const report = (event.data as { report: { droppedTimeCount: number; trueScale: number; lod: number } }).report;
+      const report = (event.data as { report: { droppedTimeCount: number; trueScale: number; lod: number; skippedInsets?: string[] } }).report;
       this.printStatus.classList.remove("isError");
-      this.printStatus.textContent = `1 : ${this.translator.formatInteger(Math.round(report.trueScale))} · LOD ${report.lod}${report.droppedTimeCount > 0 ? ` · ${t("printDropped", { count: report.droppedTimeCount })}` : ""}`;
+      const skipped = (report.skippedInsets ?? []).map((title) => `\n${t("insetSkipped", { title })}`).join("");
+      this.printStatus.textContent = `1 : ${this.translator.formatInteger(Math.round(report.trueScale))} · LOD ${report.lod}${report.droppedTimeCount > 0 ? ` · ${t("printDropped", { count: report.droppedTimeCount })}` : ""}${skipped}`;
     });
     pane.append(h("div", { className: "studioForm" }, [form, h("div", { className: "studioPreview" }, [this.printFrame])]));
   }
@@ -411,68 +479,45 @@ class Studio {
     return { ...this.htmlPreset, crsCode: this.state.config.crsCode, language: this.translator.language, scenario: this.scenario, display: this.display };
   }
 
-  // Data folder overview with file states and warnings
-  private renderDataPane(): void {
-    const t = this.translator.t;
-    this.dataHost.innerHTML = "";
-    this.dataHost.append(
-      h("div", { className: "studioH2", text: t("tabData") }),
-      h("div", { className: "studioStatus", text: `${t("dataFolder")}: ${this.state.dataFolder}` }),
-      h("button", { className: "studioButton isSecondary", text: t("dataRescan"), attributes: { type: "button" }, onClick: () => void postJson<HostState>("/api/rescan", {}).then(async (state) => {
-        this.state = state;
-        await this.loadData();
-        this.mapView.setData(this.network, this.basemap, false);
-        this.renderDataPane();
-      }) }),
-    );
-    if (this.state.files.length === 0) {
-      this.dataHost.append(h("p", { text: t("dataEmpty") }));
-      return;
-    }
-    const table = h("table", { className: "studioTable" }, [h("thead", {}, [h("tr", {}, [t("dataVisible"), t("dataFile"), t("dataLine"), t("dataStatus"), t("dataScenarios"), t("dataOverride"), t("dataGenerated"), t("dataMessage")].map((title) => h("th", { text: title })))])]);
-    const body = h("tbody");
-    const overrideOptions: Array<[string, string]> = [["", t("dataOverrideNone")]];
-    for (const vehicleClass of vehicleClasses) for (const pattern of patternKeys) overrideOptions.push([`${vehicleClass}|${pattern}`, `${t(`vehicle${vehicleClass}` as MessageKey)} · ${pattern}`]);
-    for (const file of this.state.files) {
-      const stateClass = `is${file.status.charAt(0).toUpperCase()}${file.status.slice(1)}`;
-      const line = this.network.lines.find((candidate) => candidate.sourceFile === file.fileName);
-      const visibleCell = h("td");
-      const overrideCell = h("td");
-      if (line) {
-        const visibleInput = h("input", { attributes: { type: "checkbox", "aria-label": `${t("dataVisible")} ${line.lineNumber}` } });
-        visibleInput.checked = !this.scenario.hiddenLineIds.includes(line.lineId);
-        visibleInput.addEventListener("change", () => {
-          const hidden = this.scenario.hiddenLineIds.filter((lineId) => lineId !== line.lineId);
-          this.applyScenario({ ...this.scenario, hiddenLineIds: visibleInput.checked ? hidden : [...hidden, line.lineId] });
-        });
-        visibleCell.append(visibleInput);
-        const current = this.scenario.lineOverrides[line.lineId];
-        overrideCell.append(selectBox(overrideOptions, current ? `${current.vehicleClass}|${current.pattern}` : "", (value) => {
-          const overrides = { ...this.scenario.lineOverrides };
-          if (value) {
-            const [vehicleClass, pattern] = value.split("|") as [VehicleClass, PatternKey];
-            const tier = assignmentForLine({ ...this.scenario, lineOverrides: {} }, line, this.display.uncategorizedAs).tier;
-            overrides[line.lineId] = { vehicleClass, pattern, tier };
-          } else {
-            delete overrides[line.lineId];
-          }
-          this.applyScenario({ ...this.scenario, lineOverrides: overrides });
-        }));
-      }
-      body.append(h("tr", {}, [
-        visibleCell,
-        h("td", { text: file.fileName }),
-        h("td", { text: `${file.lineNumber} ${file.lineName}`.trim() }),
-        h("td", {}, [h("span", { className: `studioState ${stateClass}`, text: t(statusMessages[file.status]) })]),
-        h("td", { text: `${file.okScenarioCount} / ${file.scenarioCount}` }),
-        overrideCell,
-        h("td", { text: file.generatedAt.replace("T", " ") }),
-        h("td", { text: file.message }),
-      ]));
-    }
-    table.append(body);
-    this.dataHost.append(table);
-    if (this.state.warnings.length > 0) this.dataHost.append(h("div", { className: "studioWarnings" }, [h("strong", { text: t("dataWarnings") }), ...this.state.warnings.flatMap((warning) => [h("br"), warning])]));
+  // Data and callbacks of the lines table
+  private linesContext(): LinesTableContext {
+    return {
+      translator: this.translator,
+      dataFolder: this.state.dataFolder,
+      files: this.state.files,
+      warnings: this.state.warnings,
+      network: this.network,
+      scenario: this.scenario,
+      uncategorizedAs: this.display.uncategorizedAs,
+      onScenario: (scenario) => this.applyScenario(scenario),
+      onAttributes: (lineId, changes) => this.saveLineAttributes(lineId, changes),
+      onRescan: () => this.rescan(),
+      onToast: (message) => this.showToast(message),
+    };
+  }
+
+  // Redraw the lines table with the current state
+  private renderLinesTable(): void {
+    this.linesTable?.update(this.linesContext());
+  }
+
+  // Store line attributes on the host and reload the network so the map and legend follow immediately
+  private async saveLineAttributes(lineId: string, changes: Partial<LineAttributes>): Promise<void> {
+    this.state = await postJson<HostState>("/api/lineAttributes", { lineId, ...changes });
+    await this.loadData();
+    this.mapView.setData(this.network, this.basemap, false);
+    this.renderLinesTable();
+    this.refreshPrintPreview();
+    this.refreshHtmlReport();
+  }
+
+  // Rescan the data folder on request
+  private async rescan(): Promise<void> {
+    this.state = await postJson<HostState>("/api/rescan", {});
+    await this.loadData();
+    this.mapView.setData(this.network, this.basemap, false);
+    this.rebuildSidePanel();
+    this.renderLinesTable();
   }
 }
 

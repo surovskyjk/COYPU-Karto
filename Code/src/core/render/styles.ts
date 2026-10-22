@@ -1,8 +1,11 @@
 // Flat cartographic design tokens: paper map palette, track colour modes, symbol sizes and typography
 import type { LineCategory, VehicleClass } from "../model/types.ts";
 
-export type ColorMode = "classic" | "category" | "vehicle" | "efficiency";
-export const colorModes: readonly ColorMode[] = ["classic", "category", "vehicle", "efficiency"];
+export type ColorMode = "classic" | "category" | "vehicle" | "efficiency" | "electrification";
+export const colorModes: readonly ColorMode[] = ["classic", "category", "vehicle", "efficiency", "electrification"];
+
+export type ViewMode = "travelTimes" | "network";
+export const viewModes: readonly ViewMode[] = ["travelTimes", "network"];
 
 export const palette = {
   paper: "#FBFAF6",
@@ -27,6 +30,31 @@ export const categoryColors: Record<LineCategory, string> = {
   regional: "#3C82C4",
   unspecified: "#7A8CA0",
 };
+
+// Electrified lines blue, non-electrified ochre, a colourblind safe pair
+export const electrificationColors = { electrified: "#1F5FA8", nonElectrified: "#B8742A" } as const;
+
+// Palette of the network view modelled on the national network timetable map
+export const networkPalette = {
+  page: "#FFFFFF",
+  track: "#2A76C0",
+  borderBand: "#D3DAE2",
+  borderLine: "#9AA6B2",
+  regionLine: "#DCE1E7",
+  river: "#B9D2E8",
+  highway: "#E2C9A6",
+  stationText: "#15315A",
+  stationStroke: "#1C4F86",
+  minorText: "#4C6283",
+  lineNumber: "#E8730C",
+  insetTitle: "#E8730C",
+} as const;
+
+// Network view stroke width of main and secondary lines per level of detail
+export function networkTrackWidth(isMain: boolean, lod: number): number {
+  const lodFactor = lod === 1 ? 0.9 : lod === 2 ? 1 : 1.15;
+  return (isMain ? 3.1 : 1.7) * lodFactor;
+}
 
 export const vehicleColors: Record<VehicleClass, string> = {
   RS1: "#009E73",
@@ -62,7 +90,60 @@ export type MarkerKind = "hub3" | "hub2" | "sp" | "os" | "pass";
 export const markerRadius: Record<MarkerKind, number> = { hub3: 5.6, hub2: 4.6, sp: 3.4, os: 2.5, pass: 1.7 };
 export const markerStroke: Record<MarkerKind, number> = { hub3: 1.9, hub2: 1.7, sp: 1.4, os: 1.2, pass: 0.9 };
 
-export type TextStyleKey = "nameHub3" | "nameHub2" | "nameSp" | "nameOs" | "namePass" | "time" | "timeLarge" | "lineTag";
+// Ring colour of a station marker, network blue in the network view and ink graded by importance otherwise
+export function markerStrokeColor(kind: MarkerKind, viewMode: ViewMode = "travelTimes"): string {
+  if (viewMode === "network") return kind === "os" || kind === "pass" ? networkPalette.minorText : networkPalette.stationStroke;
+  return kind === "pass" ? palette.passHalt : kind === "os" ? palette.inkSoft : palette.ink;
+}
+
+// Electrified lines carry a second stroke this much wider than the track, dashed into perpendicular ticks
+export const tickExtraWidth = 5;
+export const tickDash = [1.2, 5] as const;
+
+export interface LayerStroke {
+  color: string;
+  width: number;
+  dash: readonly number[];
+}
+
+export interface BasemapStyle {
+  outside: string;
+  inside: string;
+  borderBand: LayerStroke | null;
+  layers: Record<"municipalities" | "rivers" | "regions" | "highways" | "border", LayerStroke>;
+}
+
+// Basemap symbology shared by the canvas and the SVG painter: paper map for travel times, plain white for the network view
+export function basemapStyleOf(viewMode: ViewMode): BasemapStyle {
+  if (viewMode === "network") {
+    return {
+      outside: networkPalette.page,
+      inside: networkPalette.page,
+      borderBand: { color: networkPalette.borderBand, width: 5, dash: [] },
+      layers: {
+        municipalities: { color: "#ECEFF2", width: 0.4, dash: [] },
+        rivers: { color: networkPalette.river, width: 0.9, dash: [] },
+        regions: { color: networkPalette.regionLine, width: 0.7, dash: [] },
+        highways: { color: networkPalette.highway, width: 1, dash: [] },
+        border: { color: networkPalette.borderLine, width: 0.9, dash: [] },
+      },
+    };
+  }
+  return {
+    outside: palette.outside,
+    inside: palette.paper,
+    borderBand: null,
+    layers: {
+      municipalities: { color: palette.municipalityBorder, width: 0.45, dash: [] },
+      rivers: { color: palette.river, width: 1.1, dash: [] },
+      regions: { color: palette.regionBorder, width: 0.8, dash: [4, 2.5] },
+      highways: { color: palette.highway, width: 1.4, dash: [] },
+      border: { color: palette.stateBorder, width: 1.3, dash: [] },
+    },
+  };
+}
+
+export type TextStyleKey = "nameHub3" | "nameHub2" | "nameSp" | "nameOs" | "namePass" | "time" | "timeLarge" | "lineNumber" | "netHub3" | "netHub2" | "netStation" | "netMinor";
 
 export interface TextStyle {
   fontSize: number;
@@ -80,7 +161,11 @@ export const textStyles: Record<TextStyleKey, TextStyle> = {
   namePass: { fontSize: 9.5, fontWeight: 400, fill: palette.passHalt, haloWidth: 2.2, condensed: false },
   time: { fontSize: 11.5, fontWeight: 600, fill: palette.ink, haloWidth: 2.8, condensed: true },
   timeLarge: { fontSize: 12.5, fontWeight: 600, fill: palette.ink, haloWidth: 3, condensed: true },
-  lineTag: { fontSize: 9.5, fontWeight: 600, fill: palette.trackBlue, haloWidth: 2.4, condensed: true },
+  lineNumber: { fontSize: 10, fontWeight: 700, fill: networkPalette.lineNumber, haloWidth: 2.6, condensed: true },
+  netHub3: { fontSize: 14.5, fontWeight: 700, fill: networkPalette.stationText, haloWidth: 3.2, condensed: false },
+  netHub2: { fontSize: 12, fontWeight: 600, fill: networkPalette.stationText, haloWidth: 2.8, condensed: false },
+  netStation: { fontSize: 10.5, fontWeight: 400, fill: networkPalette.stationText, haloWidth: 2.4, condensed: false },
+  netMinor: { fontSize: 9.5, fontWeight: 400, fill: networkPalette.minorText, haloWidth: 2.2, condensed: false },
 };
 
 export const fontFamily = "Bahnschrift, 'Karto DIN Fallback', 'DIN 1451', 'Arial Narrow', sans-serif";
@@ -93,8 +178,9 @@ export function textStyleCss(styleKey: TextStyleKey, scale = 1): string {
   return `font-family:${fontFamily};font-size:${(style.fontSize * scale).toFixed(2)}px;font-weight:${style.fontWeight};${stretch}font-feature-settings:${numericFeatures};font-variant-numeric:tabular-nums lining-nums;`;
 }
 
-// Text style of a station name for a marker kind
-export function nameStyleOf(kind: MarkerKind): TextStyleKey {
+// Text style of a station name for a marker kind in the travel time or the network view, where only regional capitals use netHub3
+export function nameStyleOf(kind: MarkerKind, viewMode: ViewMode = "travelTimes"): TextStyleKey {
+  if (viewMode === "network") return kind === "hub3" || kind === "hub2" ? "netHub2" : kind === "sp" ? "netStation" : "netMinor";
   switch (kind) {
     case "hub3": return "nameHub3";
     case "hub2": return "nameHub2";

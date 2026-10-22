@@ -48,6 +48,42 @@ html,body{margin:0;height:100%;background:${uiTokens.panel};color:${palette.ink}
 .studioState.isOk{color:#2C6E3A}
 .studioState.isStale,.studioState.isMissing{color:${uiTokens.warning}}
 .studioState.isNoDataset,.studioState.isInvalid{color:${uiTokens.error}}
+.studioToolbar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin:8px 0}
+.studioToolbarSearch{flex:0 1 280px}
+.studioToolbarField{display:flex;flex-direction:column;gap:2px;font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:${uiTokens.muted}}
+.studioToolbarField .kartoSelect{width:auto;min-width:120px}
+.studioToolbar .studioButton{margin:0}
+.studioTableScroll{overflow:auto;max-height:calc(100vh - 250px);border:1px solid ${uiTokens.panelRule};background:#fff}
+.studioTable.isLines{border:0;white-space:nowrap}
+.studioTable.isLines thead th{position:sticky;top:0;z-index:2;background:#fff;padding:0}
+.studioTable.isLines .isStickyFirst{position:sticky;left:0;z-index:1;background:#fff}
+.studioTable.isLines .isStickySecond{position:sticky;left:58px;z-index:1;background:#fff;box-shadow:1px 0 0 ${uiTokens.panelRule}}
+.studioTable.isLines thead .isStickyFirst,.studioTable.isLines thead .isStickySecond{z-index:3}
+.studioTable.isLines th.isPlain{padding:6px 8px}
+.studioTable.isLines th.isStickyFirst{min-width:42px}
+.studioTable.isLines tbody tr:hover td{background:#F4F6F8}
+.studioTable .isCenter{text-align:center}
+.studioTable .isNumber{text-align:right}
+.studioTable .isStrong{font-weight:600}
+.studioTable .isDate{color:${uiTokens.muted}}
+.studioTable .isMessage{white-space:normal;min-width:220px;color:${uiTokens.muted}}
+.studioTable .isWrap{white-space:normal;min-width:160px;max-width:240px}
+.studioTable.isLines td{vertical-align:middle}
+.studioTable.isLines .kartoSelect{height:24px;width:auto;min-width:130px}
+.studioTable input[type=checkbox]{width:15px;height:15px;accent-color:${uiTokens.accent};cursor:pointer}
+.studioSortButton{border:0;background:transparent;font:600 10.5px ${fontFamily};letter-spacing:.06em;text-transform:uppercase;color:${uiTokens.muted};padding:6px 8px;cursor:pointer;width:100%;text-align:inherit;white-space:nowrap}
+.studioSortButton:hover{color:${palette.ink}}
+.studioSortButton:focus-visible{outline:2px solid ${uiTokens.accent};outline-offset:-2px}
+.studioFileName{font-weight:600}
+.studioFileMeta{font-size:11px;color:${uiTokens.muted}}
+.studioTableFooter{margin-top:8px;font-size:12.5px;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+.studioH2.isSpaced{margin-top:16px}
+.studioInsets{margin-bottom:8px}
+.studioInsetRow{display:grid;grid-template-columns:auto minmax(0,1fr) 50px 76px 26px;gap:6px;align-items:center;margin:4px 0}
+.studioInsetRow input[type=checkbox]{width:15px;height:15px;accent-color:${uiTokens.accent}}
+.studioInsetRow .kartoSelect{height:28px;padding:0 4px}
+.studioIconButton{width:26px;height:26px;border:1px solid ${uiTokens.controlRule};background:#fff;color:${palette.ink};cursor:pointer;font:600 12px ${fontFamily}}
+.studioIconButton:focus-visible{outline:2px solid ${uiTokens.accent};outline-offset:1px}
 .studioWarnings{margin:12px 0;padding:8px 10px;border-left:3px solid ${uiTokens.warning};background:#fff;font-size:12px}
 .studioToast{position:fixed;right:16px;bottom:16px;background:${palette.ink};color:#fff;padding:9px 14px;font:400 12.5px ${fontFamily};z-index:50;display:none}
 .studioToast.isVisible{display:block}

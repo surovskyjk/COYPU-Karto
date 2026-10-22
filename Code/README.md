@@ -29,7 +29,7 @@ node src/host/main.ts --port 47800        # pevný port místo náhodného
 - Z archivu se čte **pouze** tato položka (přes centrální adresář ZIP), ne celý `project.json`.
 - Nové a změněné soubory se načtou automaticky (sledování složky). Neměněné soubory se berou z mezipaměti `Code/.cache/`.
 
-**Stav souboru** (karta *Data*):
+**Stav souboru** (karta *Tratě*):
 
 | Stav | Význam |
 |---|---|
@@ -61,14 +61,28 @@ Na LOD 1 a LOD 2 se úseky mezi uzly pouze sčítají z uložených mezizastávk
 { "aliases": { "Kralupy n. Vlt.": "Kralupy nad Vltavou" } }
 ```
 
+**Atributy tratí, které COYPU neobsahuje.** Elektrizaci a úzký rozchod nastavíte zaškrtnutím v kartě *Tratě*. Karto je ukládá do `Data/CZ/_karto/lineAttributes.json`, takže zůstanou u dat i po přenesení složky. Klíčem je relativní cesta souboru bez přípony `.coypu`. Chybějící záznam znamená neelektrizovanou trať normálního rozchodu.
+
+```json
+{
+  "version": 1,
+  "lines": {
+    "trat010": { "electrified": true, "narrowGauge": false },
+    "jhmd228": { "electrified": false, "narrowGauge": true }
+  }
+}
+```
+
+**Evidence souborů.** Karto si do `Data/CZ/_karto/fileRegistry.json` zapisuje, kdy každý soubor poprvé uviděl (`firstSeenAt`) a kdy se naposledy změnil jeho dataset (`contentChangedAt`). Pro soubory, které už ve složce byly, použije datum vytvoření souboru. Soubor se spravuje automaticky, záznamy smazaných souborů zmizí a ručně ho upravovat není potřeba.
+
 ## 3. Studio
 
 | Karta | Obsah |
 |---|---|
-| **Mapa** | Interaktivní mapa: posun, zoom kolečkem a gesty, klávesnice (+ − šipky 0). Najetí na stanici nebo úsek zobrazí inspekční kartu. Vyhledávání trati, stanice nebo obce s přiblížením. |
-| **Tisk a export** | Skladba mapového listu s živým náhledem a export PDF/PNG. |
+| **Mapa** | Interaktivní mapa v pohledu *Jízdní doby* nebo *Síťová mapa*: posun, zoom kolečkem a gesty, klávesnice (+ − šipky 0). Najetí na stanici, úsek nebo trať zobrazí inspekční kartu. Vyhledávání trati, stanice nebo obce s přiblížením. |
+| **Tratě** | Tabulka všech souborů a tratí s atributy, daty a stavem, filtry, řazením a exportem CSV. |
+| **Tisk a export** | Skladba mapového listu s živým náhledem, detailními výřezy a export PDF/PNG. |
 | **HTML pro web** | Deterministický export samostatné HTML mapy pro Elementor. |
-| **Data** | Stav souborů, upozornění, skrytí jednotlivých tratí a vlastní scénář pro konkrétní trať. |
 
 **Scénář:**
 
@@ -79,7 +93,7 @@ Na LOD 1 a LOD 2 se úseky mezi uzly pouze sčítají z uložených mezizastávk
 
 - jízdní doba: *Jízdní řád (T_sch)* / *Teoretická (T_raw-th)*
 - směr: tam (rostoucí staničení) / zpět / oba
-- barvy tratí: klasická modrá / podle kategorie / podle vozidla / podle cestovní rychlosti
+- barvy tratí: klasická modrá / podle kategorie / podle vozidla / podle cestovní rychlosti / podle elektrizace
 - vrstvy podkladu
 - souřadnicový systém: S-JTSK EPSG:5514 (výchozí), ETRS89/UTM 33N, ETRS89-LAEA, Web Mercator
 
@@ -95,6 +109,33 @@ Prahy lze změnit v `config/karto.config.json` → `lod`.
 
 U každé jízdní doby je šipka, která ukazuje směr, pro který doba platí.
 
+### Síťová mapa
+
+Pohled *Síťová mapa* (přepínač *Pohled* nahoře v panelu) kreslí síť ve stylu mapy SŽ „Jízdní řád“:
+
+- bílý podklad, státní hranice jako světle šedý pás a tlumené ostatní vrstvy
+- tratě v modré SŽ: hlavní (celostátní) silně, vedlejší (regionální) slabě
+- **elektrizované tratě s příčnými čárkami**, úzkorozchodné čárkovaně
+- oranžová čísla tratí opakovaná podél trati, při přiblížení častěji
+- stanice jako malé kroužky s tmavomodrými názvy, krajská města velkými písmeny (PRAHA, BRNO…)
+- legenda obsahuje jen značky, které se v mapě skutečně vyskytují
+
+Volba *Zobrazit jízdní doby* přidá nad síťovou mapu jízdní doby zvoleného scénáře. Najetí na trať nebo na její číslo ukáže kartu s kategorií, trakcí, rozchodem, délkou a počty zastávek.
+
+### Tabulka tratí
+
+Karta *Tratě* nahrazuje původní kartu *Data*. Pro každý soubor ukazuje:
+
+- zobrazení v mapě, číslo, název a kategorii
+- **Elektrizovaná** a **Úzkorozchodná**: zaškrtnutí se hned uloží do `_karto/lineAttributes.json` a mapa, legenda i náhled tisku se překreslí
+- délku, počty zastávek Os/Sp/Ex, rychlostní profily, vozidla, scénáře ok/celkem a stav jízdních dob
+- vlastní scénář pro konkrétní trať
+- soubor s velikostí a verzí COYPU (v bublině název projektu, zdrojový CRS a čas změny souboru)
+- **Přidáno**, **Změna dat**, **Uloženo v COYPU** a **Matice vyhodnocena**
+- poznámky a upozornění
+
+Sloupce lze řadit kliknutím na záhlaví. Filtrovat lze textem (číslo, název, soubor), kategorií, elektrizací a stavem. Patička sčítá délku, elektrizované kilometry s podílem a úzkorozchodné kilometry. *Export CSV* uloží viditelné řádky (UTF-8 s BOM, středníky a desetinné čárky, takže soubor otevře přímo český Excel).
+
 ## 4. Tisk: PDF a PNG
 
 V kartě *Tisk a export* nastavíte:
@@ -103,11 +144,19 @@ V kartě *Tisk a export* nastavíte:
 - měřítko: přizpůsobit výřezu (zaokrouhlí se na „hezké“ měřítko) nebo pevné
 - úroveň detailu: automaticky podle měřítka, nebo ručně
 - roh legendy
-- nadpis a podnadpis (prázdné = automaticky podle scénáře)
+- nadpis a podnadpis (prázdné = automaticky podle scénáře, v síťové mapě „Železniční síť Česka“ a „Stav dat k …“)
 - autora a datum
 - rozlišení PNG: 150 / 300 / 600 dpi
 
 Tlačítkem *Převzít výřez z mapy* se použije výřez z karty Mapa.
+
+**Detailní výřezy** se tisknou jen do PDF a PNG:
+
+- Výchozí jsou Praha, Ostravsko (Ostrava, Havířov, Karviná, Bohumín, Frýdek-Místek) a Brno. V síťové mapě jsou zapnuté automaticky, dokud je ručně nezměníte.
+- Výřez se najde podle obcí stanic v datech. Když data žádnou z jeho obcí neobsahují, výřez se vynechá a náhled to ohlásí.
+- U každého výřezu lze měnit název, roh a velikost (malý / střední / velký podle šířky mapového pole).
+- *Přidat výřez z aktuálního zobrazení* vytvoří výřez z výřezu karty Mapa.
+- Výřezy v jednom rohu se skládají pod sebe i s legendou. Měřítko a severka se jim vyhnou a popisky hlavní mapy do nich nezasahují. Každý výřez má vlastní úroveň detailu a popisky a jeho rozsah je v hlavní mapě vyznačen čárkovaným rámečkem.
 
 **Mapový list obsahuje:**
 
@@ -186,6 +235,8 @@ npm run basemap -- --highways <silnice.shp>       --filter "<výraz mapshaper>" 
 | `config/karto.local.json` | Vaše změny ze studia. Neverzuje se a nikdy neobsahuje přihlašovací údaje. |
 | `config/vehicleAliases.json` | Mapování názvů vozidel COYPU na RS1 / BEMU / Expres. |
 | `Data/CZ/_karto/stationOverrides.json` | Ruční aliasy názvů stanic. |
+| `Data/CZ/_karto/lineAttributes.json` | Elektrizace a úzký rozchod tratí (zapisuje karta *Tratě*). |
+| `Data/CZ/_karto/fileRegistry.json` | Data přidání a změn souborů (spravuje Karto automaticky). |
 
 Proměnné prostředí pro testy a automatizaci:
 
@@ -219,7 +270,8 @@ tools/        podkladová mapa, generátor syntetické sítě, lint komentářů
 - **Umisťování popisků** je deterministické:
   - jména stanic v osmi polohách podle Imhofa, upřednostňují polohy kolmé k trati
   - jízdní doby vodorovně vedle svého úseku se šipkou směru
-  - kolizní mřížka, priority (uzly → jízdní doby → stanice Sp → zastávky Os)
+  - v síťové mapě čísla tratí opakovaná podle délky trati na obrazovce
+  - kolizní mřížka, priority (uzly → čísla tratí → jízdní doby → stanice Sp → zastávky Os)
   - opravný průchod, který přesune jednoho souseda
   - v tisku navíc odkazové čáry
   - v interaktivní mapě se popisky přepočítají po skončení gesta a zachovávají předchozí polohy
@@ -258,10 +310,12 @@ COYPU Karto turns COYPU v2 projects (`karto/dataset.json` inside each `.coypu`) 
   - uniform or category-based composite scenarios
   - stored raw (T_raw-th) or scheduled (T_sch) times, never recalculated
   - direction arrows
-  - four track colour modes
+  - five track colour modes including electrification
+  - a network view in the style of the SŽ timetable network map: main and secondary lines, electrified lines with ticks, dashed narrow gauge, orange line numbers and regional capitals in capitals
+  - a lines table with editable electrified and narrow gauge flags (stored in `Data/CZ/_karto/lineAttributes.json`), file dates (`_karto/fileRegistry.json`), sorting, filters and CSV export
   - search and hover inspector
   - selectable CRS (S-JTSK default)
-- **Print:** vector PDF and exact-size PNG with title, legend, graphic and numerical scale, true-north arrow and colophon.
+- **Print:** vector PDF and exact-size PNG with title, legend, graphic and numerical scale, true-north arrow, colophon and detail insets (Praha, Ostravsko, Brno by default in the network view).
 - **Web:** a deterministic, self-contained HTML snippet (Shadow DOM, embedded data and OFL fallback font, no network requests) that you paste into an Elementor HTML widget. There is no WordPress connection and no credentials are stored anywhere.
 - **Basemap:** ships with the state border and approximate regions. Rivers, motorways and municipalities are built from ČÚZK or OSM data with `npm run basemap`.
 - **Tests:** `npm run check` and `npm run test:e2e`.

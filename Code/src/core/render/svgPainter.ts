@@ -2,8 +2,8 @@
 import type { LabelLayout, PlacedMarker, PlacedText } from "../labels/layout.ts";
 import type { Box } from "../labels/collisionGrid.ts";
 import type { Scene } from "./scene.ts";
-import { fontFamily, markerStroke, numericFeatures, palette, textStyles } from "./styles.ts";
-import type { TextStyleKey } from "./styles.ts";
+import { basemapStyleOf, fontFamily, markerStroke, numericFeatures, palette, textStyles, tickDash, tickExtraWidth } from "./styles.ts";
+import type { LayerStroke, TextStyleKey } from "./styles.ts";
 import { worldToScreen } from "./view.ts";
 import type { ViewState } from "./view.ts";
 
@@ -53,47 +53,47 @@ export function svgStyleRules(scale = 1): string {
   return rules.join("");
 }
 
-// Basemap layers drawn in a fixed cartographic order
+// Basemap layers drawn in a fixed cartographic order with the symbology of the view mode
 export function basemapSvg(scene: Scene, view: ViewState, frame: Box): string {
-  const parts: string[] = [`<rect x="${n(frame.x0)}" y="${n(frame.y0)}" width="${n(frame.x1 - frame.x0)}" height="${n(frame.y1 - frame.y0)}" fill="${palette.outside}"/>`];
+  const style = basemapStyleOf(scene.viewMode);
+  const frameRect = (fill: string) => `<rect x="${n(frame.x0)}" y="${n(frame.y0)}" width="${n(frame.x1 - frame.x0)}" height="${n(frame.y1 - frame.y0)}" fill="${fill}"/>`;
   const byKey = new Map(scene.basemapLayers.map((entry) => [entry.layer.key, entry]));
   const border = byKey.get("border");
-  if (border) {
-    const data = border.features.flatMap((feature) => feature.parts.map((part) => worldPartData(view, part, true))).join("");
-    parts.push(`<path d="${data}" fill="${palette.paper}" fill-rule="evenodd" stroke="none"/>`);
-  } else {
-    parts[0] = `<rect x="${n(frame.x0)}" y="${n(frame.y0)}" width="${n(frame.x1 - frame.x0)}" height="${n(frame.y1 - frame.y0)}" fill="${palette.paper}"/>`;
-  }
-  const strokeLayer = (key: string, stroke: string, width: number, dash: string, isClosed: boolean) => {
-    const entry = byKey.get(key as never);
-    if (!entry) return;
-    const data = entry.features.flatMap((feature) => feature.parts.map((part) => worldPartData(view, part, isClosed))).join("");
-    parts.push(`<path d="${data}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ""}/>`);
+  const parts: string[] = [frameRect(border ? style.outside : style.inside)];
+  const layerData = (key: string, isClosed: boolean) => (byKey.get(key as never)?.features ?? []).flatMap((feature) => feature.parts.map((part) => worldPartData(view, part, isClosed))).join("");
+  if (border && style.outside !== style.inside) parts.push(`<path d="${layerData("border", true)}" fill="${style.inside}" fill-rule="evenodd" stroke="none"/>`);
+  const strokePath = (data: string, stroke: LayerStroke) => {
+    if (!data) return;
+    const dash = stroke.dash.length > 0 ? ` stroke-dasharray="${stroke.dash.join(" ")}"` : "";
+    parts.push(`<path d="${data}" fill="none" stroke="${stroke.color}" stroke-width="${stroke.width}" stroke-linejoin="round" stroke-linecap="round"${dash}/>`);
   };
-  strokeLayer("municipalities", palette.municipalityBorder, 0.45, "", true);
-  strokeLayer("rivers", palette.river, 1.1, "", false);
-  strokeLayer("regions", palette.regionBorder, 0.8, "4 2.5", true);
-  strokeLayer("highways", palette.highway, 1.4, "", false);
-  if (border) strokeLayer("border", palette.stateBorder, 1.3, "", true);
+  if (border && style.borderBand) strokePath(layerData("border", true), style.borderBand);
+  strokePath(layerData("municipalities", true), style.layers.municipalities);
+  strokePath(layerData("rivers", false), style.layers.rivers);
+  strokePath(layerData("regions", true), style.layers.regions);
+  strokePath(layerData("highways", false), style.layers.highways);
+  if (border) strokePath(layerData("border", true), style.layers.border);
   return `<g class="basemap">${parts.join("")}</g>`;
 }
 
-// Track pieces in their scene order, base pieces first so coloured segments sit on top
+// Track pieces in their scene order, base pieces first so coloured segments sit on top, electrified lines with ticks
 export function tracksSvg(layout: LabelLayout, scene: Scene): string {
   const colorByKey = new Map(scene.tracks.map((track) => [track.key, track]));
   const parts = layout.screenTracks.map((screenTrack) => {
     const track = colorByKey.get(screenTrack.key);
-    if (!track) return "";
+    if (!track || track.isHidden) return "";
+    const data = pathData(screenTrack.xs, screenTrack.ys, false);
     const dash = track.isDashed ? ` stroke-dasharray="${n(track.width * 2.2)} ${n(track.width * 1.6)}"` : "";
-    return `<path d="${pathData(screenTrack.xs, screenTrack.ys, false)}" fill="none" stroke="${track.color}" stroke-width="${n(track.width)}" stroke-linecap="round" stroke-linejoin="round"${dash}/>`;
+    let markup = `<path d="${data}" fill="none" stroke="${track.color}" stroke-width="${n(track.width)}" stroke-linecap="round" stroke-linejoin="round"${dash}/>`;
+    if (track.decoration === "ticks") markup += `<path d="${data}" fill="none" stroke="${track.color}" stroke-width="${n(track.width + tickExtraWidth)}" stroke-linecap="butt" stroke-linejoin="round" stroke-dasharray="${tickDash.join(" ")}"/>`;
+    return markup;
   });
   return `<g class="tracks">${parts.join("")}</g>`;
 }
 
-// One station marker: white disc with a dark ring, pass-through halts as small grey rings
+// One station marker: white disc with a ring coloured by importance and view mode
 function markerSvg(marker: PlacedMarker): string {
-  const stroke = marker.kind === "pass" ? palette.passHalt : marker.kind === "os" ? palette.inkSoft : palette.ink;
-  return `<circle cx="${n(marker.x)}" cy="${n(marker.y)}" r="${n(marker.radius)}" fill="${palette.markerFill}" stroke="${stroke}" stroke-width="${markerStroke[marker.kind]}" data-station="${escapeXml(marker.stationId)}"/>`;
+  return `<circle cx="${n(marker.x)}" cy="${n(marker.y)}" r="${n(marker.radius)}" fill="${palette.markerFill}" stroke="${marker.stroke}" stroke-width="${markerStroke[marker.kind]}" data-station="${escapeXml(marker.stationId)}"/>`;
 }
 
 // Station markers ordered from the least to the most important
@@ -122,7 +122,7 @@ function textSvg(text: PlacedText): string {
   return markup;
 }
 
-// All placed labels, travel times first and station names on top
+// All placed labels, travel times first, then line numbers and station names on top
 export function labelsSvg(layout: LabelLayout): string {
   return `<g class="labels">${layout.texts.map(textSvg).join("")}</g>`;
 }

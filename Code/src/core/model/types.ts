@@ -70,6 +70,12 @@ export interface ScheduleSettings {
   roundingMode: string;
 }
 
+// Karto-side attributes of one line that COYPU does not carry, edited in the lines table
+export interface LineAttributes {
+  electrified: boolean;
+  narrowGauge: boolean;
+}
+
 // One railway line compiled from one .coypu file
 export interface NetworkLine {
   lineId: string;
@@ -87,6 +93,8 @@ export interface NetworkLine {
   scenarios: TravelScenario[];
   scheduleSettings: ScheduleSettings | null;
   tiers: TierKey[];
+  electrified: boolean;
+  narrowGauge: boolean;
 }
 
 // One merged station, possibly served by several lines
@@ -130,16 +138,33 @@ export interface Bbox {
   maxY: number;
 }
 
-// Per-file report entry shown in the studio Data panel
+// Per-file row of the studio lines table: dataset summary, file metadata and Karto attributes
 export interface FileReport {
   fileName: string;
+  lineId: string;
   status: FileStatus;
   lineNumber: string;
   lineName: string;
+  category: LineCategory | "";
+  lengthKm: number | null;
+  stopCounts: { os: number; sp: number; ex: number };
+  tiers: TierKey[];
+  vehicleNames: string[];
   message: string;
   scenarioCount: number;
   okScenarioCount: number;
   generatedAt: string;
+  travelTimesStatus: string;
+  travelTimesEvaluatedAt: string;
+  coypuVersion: string;
+  projectTitle: string;
+  sourceCrs: string;
+  fileSizeBytes: number;
+  modifiedAt: string;
+  addedAt: string;
+  contentChangedAt: string;
+  electrified: boolean;
+  narrowGauge: boolean;
 }
 
 // Complete network ready for rendering in one display CRS

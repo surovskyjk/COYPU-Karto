@@ -26,6 +26,8 @@
   },
   "display": {
     "colorMode": "classic",
+    "viewMode": "travelTimes",
+    "showTimesInNetwork": false,
     "layers": { "border": true, "regions": true, "rivers": true, "highways": true, "municipalities": false }
   },
   "export": {

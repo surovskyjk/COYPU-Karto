@@ -109,7 +109,7 @@ export async function mount(instanceId: string): Promise<void> {
     const legendHost = h("div");
     const renderLegend = (scene: Scene) => {
       legendHost.innerHTML = "";
-      legendHost.append(buildLegendView(buildLegend(network, scene, scenario, display.colorMode, translator)));
+      legendHost.append(buildLegendView(buildLegend(network, scene, scenario, display, translator)));
     };
     if (payload.title) side.append(h("div", { className: "kartoEmbedTitle", text: payload.title }));
     if (payload.controls === "full") {

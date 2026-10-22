@@ -75,4 +75,5 @@ export const viewerCss = `
 .kartoSearchKind{font-size:10.5px;color:${uiTokens.muted};text-transform:uppercase;letter-spacing:.05em}
 .kartoSearchDetail{color:${uiTokens.muted};font-size:11px}
 .kartoEmpty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:400 14px ${fontFamily};color:${uiTokens.muted};pointer-events:none}
+.kartoEmpty[hidden]{display:none}
 `;

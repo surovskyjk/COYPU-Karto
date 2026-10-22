@@ -1,6 +1,6 @@
 // Assembles line sources into one projected network: station merging, hub ranks and per-LOD simplification
 import { createHash } from "node:crypto";
-import type { Bbox, ChainedPolyline, CompiledNetwork, FileReport, LineStop, NetworkLine, NetworkStation } from "../core/model/types.ts";
+import type { Bbox, ChainedPolyline, CompiledNetwork, FileReport, LineAttributes, LineStop, NetworkLine, NetworkStation } from "../core/model/types.ts";
 import { simplifyIndices } from "../core/geometry/simplify.ts";
 import { compareNatural, compareOrdinal, foldText, slugify } from "../core/text.ts";
 import type { NetworkSettings } from "./config.ts";
@@ -20,6 +20,7 @@ export interface CompileInput {
   crsCode: string;
   settings: NetworkSettings;
   overrides: StationOverrides;
+  lineAttributes?: Record<string, LineAttributes>;
 }
 
 interface StationDraft {
@@ -102,7 +103,7 @@ function buildGeometry(source: LineSource, projector: Projector, settings: Netwo
 }
 
 // Unique line identifier derived from the file path, stable between runs
-function lineIdOf(fileName: string): string {
+export function lineIdOf(fileName: string): string {
   return fileName.replace(/\\/g, "/").replace(/\.coypu$/i, "");
 }
 
@@ -201,6 +202,8 @@ export function compileNetwork(input: CompileInput): CompiledNetwork {
       scenarios: source.scenarios,
       scheduleSettings: source.scheduleSettings,
       tiers: [...new Set(source.scenarios.map((scenario) => scenario.tier))].sort(),
+      electrified: input.lineAttributes?.[lineId]?.electrified ?? false,
+      narrowGauge: input.lineAttributes?.[lineId]?.narrowGauge ?? false,
     });
   }
 

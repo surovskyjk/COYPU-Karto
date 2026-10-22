@@ -3,16 +3,19 @@ import type { BasemapLayer, BasemapLayerKey, Bbox, ChainedPolyline, CompiledNetw
 import { pointAtKm, sliceByKm } from "../geometry/polyline.ts";
 import { resolveLines } from "../scenarioResolver.ts";
 import type { ResolvedLine, ScenarioState } from "../scenarioResolver.ts";
+import { foldText } from "../text.ts";
 import { buildSegments, commercialSpeedKmh, formatTravelTime, segmentSeconds } from "../travelTimes.ts";
 import type { TimedSegment } from "../travelTimes.ts";
-import { categoryColors, palette, speedColor, trackWidth, vehicleColors } from "./styles.ts";
-import type { ColorMode, MarkerKind } from "./styles.ts";
+import { categoryColors, electrificationColors, nameStyleOf, networkPalette, networkTrackWidth, palette, speedColor, trackWidth, vehicleColors } from "./styles.ts";
+import type { ColorMode, MarkerKind, TextStyleKey, ViewMode } from "./styles.ts";
 
 export interface DisplayState {
   colorMode: ColorMode;
   layers: Record<BasemapLayerKey, boolean>;
   locale: string;
   uncategorizedAs: LineCategory;
+  viewMode?: ViewMode;
+  showTimesInNetwork?: boolean;
 }
 
 export interface TrackPiece {
@@ -25,6 +28,8 @@ export interface TrackPiece {
   color: string;
   width: number;
   isDashed: boolean;
+  decoration: "ticks" | null;
+  isHidden: boolean;
   segment: TimedSegment | null;
 }
 
@@ -33,6 +38,18 @@ export interface StationSymbol {
   kind: MarkerKind;
   trackAngles: number[];
   isServed: boolean;
+  label: string;
+  styleKey: TextStyleKey;
+  isCapital: boolean;
+}
+
+export interface LineNumberRequest {
+  key: string;
+  lineId: string;
+  text: string;
+  xs: number[];
+  ys: number[];
+  priority: number;
 }
 
 export interface TimeLabelRequest {
@@ -47,10 +64,12 @@ export interface TimeLabelRequest {
 
 export interface Scene {
   lod: LodLevel;
+  viewMode: ViewMode;
   basemapLayers: Array<{ layer: BasemapLayer; features: BasemapLayer["lods"]["lod1"] }>;
   tracks: TrackPiece[];
   stations: StationSymbol[];
   timeLabels: TimeLabelRequest[];
+  lineNumberLabels: LineNumberRequest[];
   resolved: ResolvedLine[];
   segments: TimedSegment[];
   usedVehicleClasses: string[];
@@ -60,6 +79,9 @@ export interface Scene {
 }
 
 const categoryOrder: Record<LineCategory, number> = { unspecified: 0, regional: 1, national: 2 };
+
+// Regional capitals of Czechia, written in capitals by the network view like the national network timetable map
+const regionalCapitals = new Set(["Praha", "Brno", "Ostrava", "Plzeň", "Liberec", "Olomouc", "České Budějovice", "Hradec Králové", "Ústí nad Labem", "Pardubice", "Zlín", "Karlovy Vary", "Jihlava"].map(foldText));
 
 // Bounding box of a coordinate list
 export function boundsOf(xs: readonly number[], ys: readonly number[]): Bbox {
@@ -88,11 +110,18 @@ function lineColor(entry: ResolvedLine, colorMode: ColorMode): string {
   if (colorMode === "category") return categoryColors[entry.effectiveCategory];
   if (colorMode === "vehicle") return vehicleColors[entry.assignment.vehicleClass];
   if (colorMode === "efficiency") return palette.noData;
+  if (colorMode === "electrification") return entry.line.electrified ? electrificationColors.electrified : electrificationColors.nonElectrified;
   return palette.trackBlue;
 }
 
 // Marker kind of a station at a level of detail, null when it is hidden at that level
-function markerKindOf(station: NetworkStation, lod: LodLevel, isServed: boolean): MarkerKind | null {
+function markerKindOf(station: NetworkStation, lod: LodLevel, isServed: boolean, isNetwork: boolean): MarkerKind | null {
+  if (isNetwork) {
+    if (station.hubRank >= 3) return "hub3";
+    if (station.hubRank >= 2) return "hub2";
+    if (station.hubRank >= 1) return "sp";
+    return lod === 3 ? "os" : null;
+  }
   if (!isServed) return lod === 3 ? "pass" : null;
   if (station.hubRank >= 3) return "hub3";
   if (station.hubRank >= 2) return "hub2";
@@ -110,8 +139,12 @@ export function buildScene(network: CompiledNetwork, basemap: ProjectedBasemap |
     .filter((entry) => entry.features.length > 0);
   const stationsById = new Map(network.stations.map((station) => [station.stationId, station]));
   const resolved = resolveLines(network.lines, scenario, display.uncategorizedAs);
+  const viewMode: ViewMode = display.viewMode === "network" ? "network" : "travelTimes";
+  const isNetwork = viewMode === "network";
+  const showTimes = !isNetwork || display.showTimesInNetwork === true;
   const tracks: TrackPiece[] = [];
   const timeLabels: TimeLabelRequest[] = [];
+  const lineNumberLabels: LineNumberRequest[] = [];
   const allSegments: TimedSegment[] = [];
   const servedStationIds = new Set<string>();
   const trackAnglesByStation = new Map<string, number[]>();
@@ -120,11 +153,20 @@ export function buildScene(network: CompiledNetwork, basemap: ProjectedBasemap |
   const ordered = [...resolved].sort((left, right) => categoryOrder[left.effectiveCategory] - categoryOrder[right.effectiveCategory] || (left.line.lineId < right.line.lineId ? -1 : 1));
   for (const entry of ordered) {
     const geometry = geometryAt(entry.line, lod);
-    const width = trackWidth(entry.effectiveCategory, lod, display.colorMode);
-    const directions = Object.keys(entry.scenarios) as DirectionKey[];
+    const directions = showTimes ? (Object.keys(entry.scenarios) as DirectionKey[]) : [];
     const hasData = directions.length > 0;
-    hasNoDataLines ||= !hasData;
-    tracks.push({ key: `${entry.line.lineId}|base`, lineId: entry.line.lineId, category: entry.effectiveCategory, xs: geometry.xs, ys: geometry.ys, bbox: boundsOf(geometry.xs, geometry.ys), color: hasData ? lineColor(entry, display.colorMode) : palette.noData, width, isDashed: !hasData, segment: null });
+    const base = { key: `${entry.line.lineId}|base`, lineId: entry.line.lineId, category: entry.effectiveCategory, xs: geometry.xs, ys: geometry.ys, bbox: boundsOf(geometry.xs, geometry.ys), isHidden: false, segment: null };
+    let width: number;
+    if (isNetwork) {
+      const isMain = entry.effectiveCategory === "national";
+      width = networkTrackWidth(isMain, lod) * (entry.line.narrowGauge ? 0.75 : 1);
+      tracks.push({ ...base, color: networkPalette.track, width, isDashed: entry.line.narrowGauge, decoration: entry.line.electrified ? "ticks" : null });
+      if (entry.line.lineNumber) lineNumberLabels.push({ key: entry.line.lineId, lineId: entry.line.lineId, text: entry.line.lineNumber, xs: geometry.xs, ys: geometry.ys, priority: 250 + (isMain ? 5 : 0) });
+    } else {
+      width = trackWidth(entry.effectiveCategory, lod, display.colorMode);
+      hasNoDataLines ||= !hasData;
+      tracks.push({ ...base, color: hasData ? lineColor(entry, display.colorMode) : palette.noData, width, isDashed: !hasData, decoration: null });
+    }
     for (const stop of entry.line.stops) {
       const angle = pointAtKm(geometry, stop.stationingKm).angle;
       const angles = trackAnglesByStation.get(stop.stationId) ?? [];
@@ -143,8 +185,8 @@ export function buildScene(network: CompiledNetwork, basemap: ProjectedBasemap |
         allSegments.push(segment);
         const slice = sliceByKm(geometry, segment.fromKm, segment.toKm);
         if (directionIndex === 0) {
-          const color = display.colorMode === "efficiency" ? speedColor(commercialSpeedKmh(segment, scenario.metric)) : lineColor(entry, display.colorMode);
-          tracks.push({ key: `${entry.line.lineId}|${direction}|${segment.fromStopId}`, lineId: entry.line.lineId, category: entry.effectiveCategory, xs: slice.xs, ys: slice.ys, bbox: boundsOf(slice.xs, slice.ys), color, width, isDashed: false, segment });
+          const color = isNetwork ? networkPalette.track : display.colorMode === "efficiency" ? speedColor(commercialSpeedKmh(segment, scenario.metric)) : lineColor(entry, display.colorMode);
+          tracks.push({ key: `${entry.line.lineId}|${direction}|${segment.fromStopId}`, lineId: entry.line.lineId, category: entry.effectiveCategory, xs: slice.xs, ys: slice.ys, bbox: boundsOf(slice.xs, slice.ys), color, width, isDashed: false, decoration: null, isHidden: isNetwork, segment });
         }
         const seconds = segmentSeconds(segment, scenario.metric);
         if (seconds === null) continue;
@@ -165,25 +207,49 @@ export function buildScene(network: CompiledNetwork, basemap: ProjectedBasemap |
   const stations: StationSymbol[] = [];
   for (const station of network.stations) {
     if (!station.lineIds.some((lineId) => visibleLineIds.has(lineId))) continue;
-    const isServed = servedStationIds.has(station.stationId) || resolved.every((entry) => Object.keys(entry.scenarios).length === 0);
-    const kind = markerKindOf(station, lod, isServed);
+    const isServed = isNetwork || servedStationIds.has(station.stationId) || resolved.every((entry) => Object.keys(entry.scenarios).length === 0);
+    const kind = markerKindOf(station, lod, isServed, isNetwork);
     if (!kind) continue;
-    stations.push({ station, kind, trackAngles: trackAnglesByStation.get(station.stationId) ?? [], isServed });
+    stations.push({ station, kind, trackAngles: trackAnglesByStation.get(station.stationId) ?? [], isServed, label: station.name, styleKey: nameStyleOf(kind, viewMode), isCapital: false });
   }
+  if (isNetwork) markCapitals(stations);
   const markerOrder: Record<MarkerKind, number> = { pass: 0, os: 1, sp: 2, hub2: 3, hub3: 4 };
   stations.sort((left, right) => markerOrder[left.kind] - markerOrder[right.kind] || (left.station.stationId < right.station.stationId ? -1 : 1));
 
   return {
     lod,
+    viewMode,
     basemapLayers,
     tracks,
     stations,
     timeLabels,
+    lineNumberLabels,
     resolved,
     segments: allSegments,
-    usedVehicleClasses: [...new Set(resolved.filter((entry) => Object.keys(entry.scenarios).length > 0).map((entry) => entry.assignment.vehicleClass))].sort(),
+    usedVehicleClasses: showTimes ? [...new Set(resolved.filter((entry) => Object.keys(entry.scenarios).length > 0).map((entry) => entry.assignment.vehicleClass))].sort() : [],
     usedCategories: [...new Set(resolved.map((entry) => entry.effectiveCategory))].sort(),
     hasNoDataLines,
     metric: scenario.metric,
   };
+}
+
+// Label the main station of every regional capital with the capitalised municipality name
+function markCapitals(stations: StationSymbol[]): void {
+  const best = new Map<string, StationSymbol>();
+  for (const symbol of stations) {
+    const municipality = foldText(symbol.station.municipalityName);
+    if (!regionalCapitals.has(municipality)) continue;
+    const current = best.get(municipality);
+    const isBetter = !current
+      || symbol.station.lineIds.length > current.station.lineIds.length
+      || (symbol.station.lineIds.length === current.station.lineIds.length && (symbol.station.hubRank > current.station.hubRank
+        || (symbol.station.hubRank === current.station.hubRank && (symbol.station.name.length < current.station.name.length
+          || (symbol.station.name.length === current.station.name.length && symbol.station.stationId < current.station.stationId)))));
+    if (isBetter) best.set(municipality, symbol);
+  }
+  for (const symbol of best.values()) {
+    symbol.label = symbol.station.municipalityName.toLocaleUpperCase("cs-CZ");
+    symbol.styleKey = "netHub3";
+    symbol.isCapital = true;
+  }
 }

@@ -1,7 +1,8 @@
 // Deterministic greedy label placement with a displacement repair pass, identical for screen and paper
-import type { Scene, StationSymbol, TimeLabelRequest } from "../render/scene.ts";
-import { markerRadius, nameStyleOf } from "../render/styles.ts";
-import type { MarkerKind, TextStyleKey } from "../render/styles.ts";
+import { polylineLength, sliceByFraction } from "../geometry/polyline.ts";
+import type { LineNumberRequest, Scene, StationSymbol, TimeLabelRequest } from "../render/scene.ts";
+import { markerRadius, markerStrokeColor, tickExtraWidth } from "../render/styles.ts";
+import type { MarkerKind, TextStyleKey, ViewMode } from "../render/styles.ts";
 import { worldToScreen } from "../render/view.ts";
 import type { ViewState } from "../render/view.ts";
 import type { TimedSegment } from "../travelTimes.ts";
@@ -18,11 +19,14 @@ export interface PlacedMarker {
   y: number;
   radius: number;
   isServed: boolean;
+  stroke: string;
 }
+
+export type LabelKind = "name" | "time" | "lineNumber";
 
 export interface PlacedText {
   key: string;
-  kind: "name" | "time";
+  kind: LabelKind;
   styleKey: TextStyleKey;
   text: string;
   textX: number;
@@ -31,6 +35,7 @@ export interface PlacedText {
   box: Box;
   candidateIndex: number;
   stationId: string | null;
+  lineId: string | null;
   segment: TimedSegment | null;
   arrow: { x: number; y: number; angle: number; size: number } | null;
   leader: { x0: number; y0: number; x1: number; y1: number } | null;
@@ -56,10 +61,11 @@ export interface LayoutOptions {
 interface LabelRequest {
   key: string;
   priority: number;
-  kind: "name" | "time";
+  kind: LabelKind;
   styleKey: TextStyleKey;
   text: string;
   stationId: string | null;
+  lineId: string | null;
   segment: TimedSegment | null;
   nameCandidates: NameCandidate[];
   timeCandidates: TimeCandidate[];
@@ -67,7 +73,11 @@ interface LabelRequest {
 }
 
 const namePriority: Record<MarkerKind, number> = { hub3: 400, hub2: 300, sp: 150, os: 100, pass: 50 };
+const capitalPriorityBonus = 100;
 const trackSampleStep = 6;
+const lineNumberSpacing = 280;
+const maxLineNumbersPerLine = 24;
+const kindOrder: Record<LabelKind, number> = { time: 0, lineNumber: 1, name: 2 };
 
 // Screen polyline of world coordinates
 function toScreen(view: ViewState, xs: readonly number[], ys: readonly number[]): { xs: number[]; ys: number[] } {
@@ -102,23 +112,23 @@ function trackBoxes(xs: readonly number[], ys: readonly number[], halfWidth: num
 }
 
 // Build station name requests for all visible station symbols
-function nameRequests(view: ViewState, stations: readonly StationSymbol[], measurer: TextMeasurer): { requests: LabelRequest[]; markers: PlacedMarker[] } {
+function nameRequests(view: ViewState, stations: readonly StationSymbol[], measurer: TextMeasurer, viewMode: ViewMode): { requests: LabelRequest[]; markers: PlacedMarker[] } {
   const requests: LabelRequest[] = [];
   const markers: PlacedMarker[] = [];
   for (const symbol of stations) {
     const [x, y] = worldToScreen(view, symbol.station.x, symbol.station.y);
     const radius = markerRadius[symbol.kind];
-    markers.push({ stationId: symbol.station.stationId, kind: symbol.kind, x, y, radius, isServed: symbol.isServed });
-    const styleKey = nameStyleOf(symbol.kind);
-    const size = measurer.measure(symbol.station.name, styleKey);
+    markers.push({ stationId: symbol.station.stationId, kind: symbol.kind, x, y, radius, isServed: symbol.isServed, stroke: markerStrokeColor(symbol.kind, viewMode) });
+    const size = measurer.measure(symbol.label, symbol.styleKey);
     const screenAngles = symbol.trackAngles.map((angle) => -angle);
     requests.push({
       key: `name|${symbol.station.stationId}`,
-      priority: namePriority[symbol.kind] + Math.min((symbol.station.population ?? 0) / 1e6, 0.99),
+      priority: namePriority[symbol.kind] + (symbol.isCapital ? capitalPriorityBonus : 0) + Math.min((symbol.station.population ?? 0) / 1e6, 0.99),
       kind: "name",
-      styleKey,
-      text: symbol.station.name,
+      styleKey: symbol.styleKey,
+      text: symbol.label,
       stationId: symbol.station.stationId,
+      lineId: null,
       segment: null,
       nameCandidates: nameCandidates(x, y, radius, size.width, size.height, screenAngles),
       timeCandidates: [],
@@ -143,8 +153,24 @@ function timeRequests(view: ViewState, labels: readonly TimeLabelRequest[], meas
       preferRightSide: options.directionMode === "both",
       allowLeaders: options.allowLeaders,
     });
-    return { key: `time|${label.key}`, priority: label.priority, kind: "time" as const, styleKey, text: label.text, stationId: null, segment: label.segment, nameCandidates: [], timeCandidates: candidates, isTrackSoft: false };
+    return { key: `time|${label.key}`, priority: label.priority, kind: "time" as const, styleKey, text: label.text, stationId: null, lineId: label.segment.lineId, segment: label.segment, nameCandidates: [], timeCandidates: candidates, isTrackSoft: false };
   });
+}
+
+// Build line number requests repeated along every line, one per window of about lineNumberSpacing screen units
+function lineNumberRequests(view: ViewState, labels: readonly LineNumberRequest[], measurer: TextMeasurer, trackHalfWidths: ReadonlyMap<string, number>): LabelRequest[] {
+  const requests: LabelRequest[] = [];
+  for (const label of labels) {
+    const screen = toScreen(view, label.xs, label.ys);
+    const count = Math.max(1, Math.min(maxLineNumbersPerLine, Math.round(polylineLength(screen.xs, screen.ys) / lineNumberSpacing)));
+    const size = measurer.measure(label.text, "lineNumber");
+    for (let index = 0; index < count; index += 1) {
+      const window = sliceByFraction(screen.xs, screen.ys, index / count, (index + 1) / count);
+      const candidates = timeCandidates(window.xs, window.ys, { textWidth: size.width, textHeight: size.height, arrowSize: 0, trackHalfWidth: trackHalfWidths.get(label.lineId) ?? 1.5, travelsForward: true, preferRightSide: false, allowLeaders: false });
+      requests.push({ key: `line|${label.key}|${index}`, priority: label.priority - (index === 0 ? 0 : 60), kind: "lineNumber", styleKey: "lineNumber", text: label.text, stationId: null, lineId: label.lineId, segment: null, nameCandidates: [], timeCandidates: candidates, isTrackSoft: false });
+    }
+  }
+  return requests;
 }
 
 // Candidate boxes of a request in cost order including the stability bonus
@@ -159,11 +185,14 @@ function orderedCandidates(request: LabelRequest, previous: ReadonlyMap<string, 
 function placedFrom(request: LabelRequest, candidate: NameCandidate | TimeCandidate): PlacedText {
   if (request.kind === "name") {
     const nameCandidate = candidate as NameCandidate;
-    return { key: request.key, kind: "name", styleKey: request.styleKey, text: request.text, textX: nameCandidate.textX, textY: nameCandidate.textY, anchor: nameCandidate.anchor, box: nameCandidate.box, candidateIndex: nameCandidate.index, stationId: request.stationId, segment: null, arrow: null, leader: null };
+    return { key: request.key, kind: "name", styleKey: request.styleKey, text: request.text, textX: nameCandidate.textX, textY: nameCandidate.textY, anchor: nameCandidate.anchor, box: nameCandidate.box, candidateIndex: nameCandidate.index, stationId: request.stationId, lineId: null, segment: null, arrow: null, leader: null };
   }
   const timeCandidate = candidate as TimeCandidate;
+  if (request.kind === "lineNumber") {
+    return { key: request.key, kind: "lineNumber", styleKey: request.styleKey, text: request.text, textX: (timeCandidate.box.x0 + timeCandidate.box.x1) / 2, textY: timeCandidate.textY, anchor: "middle", box: timeCandidate.box, candidateIndex: timeCandidate.index, stationId: null, lineId: request.lineId, segment: null, arrow: null, leader: null };
+  }
   const arrowSize = (timeCandidate.textX - timeCandidate.box.x0) - 3.5;
-  return { key: request.key, kind: "time", styleKey: request.styleKey, text: request.text, textX: timeCandidate.textX, textY: timeCandidate.textY, anchor: "start", box: timeCandidate.box, candidateIndex: timeCandidate.index, stationId: null, segment: request.segment, arrow: { x: timeCandidate.arrowX, y: timeCandidate.arrowY, angle: timeCandidate.arrowAngle, size: arrowSize }, leader: timeCandidate.leader };
+  return { key: request.key, kind: "time", styleKey: request.styleKey, text: request.text, textX: timeCandidate.textX, textY: timeCandidate.textY, anchor: "start", box: timeCandidate.box, candidateIndex: timeCandidate.index, stationId: null, lineId: request.lineId, segment: request.segment, arrow: { x: timeCandidate.arrowX, y: timeCandidate.arrowY, angle: timeCandidate.arrowAngle, size: arrowSize }, leader: timeCandidate.leader };
 }
 
 // Place all labels of a scene in a view
@@ -176,14 +205,15 @@ export function layoutLabels(scene: Scene, view: ViewState, measurer: TextMeasur
   for (const track of scene.tracks) {
     const screen = toScreen(view, track.xs, track.ys);
     screenTracks.push({ key: track.key, xs: screen.xs, ys: screen.ys, width: track.width, segment: track.segment, lineId: track.lineId });
-    trackHalfWidths.set(track.lineId, Math.max(trackHalfWidths.get(track.lineId) ?? 0, track.width / 2));
-    if (track.segment === null) for (const box of trackBoxes(screen.xs, screen.ys, track.width / 2 + 1, frame)) trackGrid.insert(box);
+    const halfWidth = (track.width + (track.decoration === "ticks" ? tickExtraWidth : 0)) / 2;
+    trackHalfWidths.set(track.lineId, Math.max(trackHalfWidths.get(track.lineId) ?? 0, halfWidth));
+    if (track.segment === null) for (const box of trackBoxes(screen.xs, screen.ys, halfWidth + 1, frame)) trackGrid.insert(box);
   }
   for (const box of options.furniture) hardGrid.insert(box);
-  const names = nameRequests(view, scene.stations, measurer);
+  const names = nameRequests(view, scene.stations, measurer, scene.viewMode);
   for (const marker of names.markers) hardGrid.insert({ x0: marker.x - marker.radius - 1, y0: marker.y - marker.radius - 1, x1: marker.x + marker.radius + 1, y1: marker.y + marker.radius + 1 });
   const visibleMarkers = names.markers.filter((marker) => marker.x >= frame.x0 && marker.x <= frame.x1 && marker.y >= frame.y0 && marker.y <= frame.y1);
-  const requests = [...names.requests, ...timeRequests(view, scene.timeLabels, measurer, trackHalfWidths, options, scene.lod)]
+  const requests = [...names.requests, ...lineNumberRequests(view, scene.lineNumberLabels, measurer, trackHalfWidths), ...timeRequests(view, scene.timeLabels, measurer, trackHalfWidths, options, scene.lod)]
     .filter((request) => (request.kind === "name" ? request.nameCandidates : request.timeCandidates).some((candidate) => boxesOverlap(candidate.box, frame)))
     .sort((left, right) => right.priority - left.priority || (left.key < right.key ? -1 : 1));
 
@@ -214,7 +244,7 @@ export function layoutLabels(scene: Scene, view: ViewState, measurer: TextMeasur
     dropped.splice(0, dropped.length, ...stillDropped);
   }
 
-  const texts = [...placed.values()].sort((left, right) => (left.kind === right.kind ? (left.key < right.key ? -1 : 1) : left.kind === "name" ? 1 : -1));
+  const texts = [...placed.values()].sort((left, right) => kindOrder[left.kind] - kindOrder[right.kind] || (left.key < right.key ? -1 : 1));
   return {
     markers: visibleMarkers,
     texts,

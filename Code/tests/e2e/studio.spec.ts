@@ -1,4 +1,4 @@
-// End to end tests of the studio: map, LOD, hover inspector, search, metric toggle, composite view and data overview
+// End to end tests of the studio: map, LOD, hover inspector, search, metric toggle, composite view and lines overview
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { startHost } from "./hostProcess.ts";
@@ -65,7 +65,7 @@ test("switches to theoretical times shown as m:ss and to the composite view", as
 
 test("lists every data file with its state", async ({ page }) => {
   await openStudio(page);
-  await page.click(".studioTab >> text=Data");
+  await page.click(".studioTab >> text=Tratě");
   await expect(page.locator(".studioTable tbody tr")).toHaveCount(20);
   await expect(page.locator(".studioState.isOk").first()).toContainText("v pořádku");
 });

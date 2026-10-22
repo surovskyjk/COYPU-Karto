@@ -29,9 +29,13 @@ export interface LineSource {
   scenarios: TravelScenario[];
   scheduleSettings: ScheduleSettings | null;
   travelTimesStatus: string;
+  travelTimesEvaluatedAt: string;
   status: FileStatus;
   generatedAt: string;
   coypuVersion: string;
+  projectTitle: string;
+  sourceCrs: string;
+  vehicleNames: string[];
   warnings: string[];
 }
 
@@ -159,9 +163,13 @@ export function buildLineSource(fileName: string, dataset: KartoDataset, aliases
     scenarios,
     scheduleSettings: dataset.travelTimes.scheduleSettings ?? null,
     travelTimesStatus: dataset.travelTimes.status,
+    travelTimesEvaluatedAt: dataset.travelTimes.evaluatedAt ?? "",
     status: statusOf(dataset.travelTimes.status),
     generatedAt: dataset.generatedAt,
     coypuVersion: dataset.application.version,
+    projectTitle: dataset.line.projectTitle ?? "",
+    sourceCrs: dataset.crs.source,
+    vehicleNames: dataset.vehicles.map((vehicle) => vehicle.vehicleName),
     warnings,
   };
 }

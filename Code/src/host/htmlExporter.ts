@@ -73,7 +73,8 @@ const fontFolder = resolve(codeRoot, "assets/fonts");
 export function normalizePreset(rawPreset: Partial<HtmlPreset>): HtmlPreset {
   const config = loadConfig();
   const scenario = { lineOverrides: {}, hiddenLineIds: [], visibleCategories: ["national", "regional", "unspecified"], ...config.scenario, ...(rawPreset.scenario ?? {}) } as ScenarioState;
-  const display = { colorMode: config.display.colorMode, layers: config.display.layers, locale: rawPreset.language === "en" ? "en-GB" : "cs-CZ", uncategorizedAs: config.network.uncategorizedAs, ...(rawPreset.display ?? {}) } as DisplayState;
+  const merged = { colorMode: config.display.colorMode, layers: config.display.layers, locale: rawPreset.language === "en" ? "en-GB" : "cs-CZ", uncategorizedAs: config.network.uncategorizedAs, viewMode: config.display.viewMode, showTimesInNetwork: config.display.showTimesInNetwork, ...(rawPreset.display ?? {}) };
+  const display = { ...merged, viewMode: merged.viewMode === "network" ? "network" : "travelTimes", showTimesInNetwork: merged.showTimesInNetwork === true } as DisplayState;
   return {
     name: (rawPreset.name ?? "coypuKarto").replace(/[^A-Za-z0-9_-]+/g, "") || "coypuKarto",
     crsCode: rawPreset.crsCode ?? config.crsCode,
@@ -102,7 +103,8 @@ export function filterNetworkForPreset(network: CompiledNetwork, preset: HtmlPre
       const directions = new Set(preset.controls === "fixed" ? directionsOf(preset.scenario.direction) : ["forward", "reverse"]);
       const fixedAssignment = assignmentForLine(preset.scenario, line, uncategorizedAs);
       const tiers = preset.controls === "fixed" ? [fixedAssignment.tier] : preset.includedTiers.length > 0 ? preset.includedTiers : [...new Set([preset.scenario.uniform.tier, preset.scenario.national.tier, preset.scenario.regional.tier])];
-      const scenarios = line.scenarios.filter((scenario) => {
+      const dropsTimes = preset.controls === "fixed" && preset.display.viewMode === "network" && !preset.display.showTimesInNetwork;
+      const scenarios = dropsTimes ? [] : line.scenarios.filter((scenario) => {
         if (scenario.status !== "ok" || !directions.has(scenario.direction) || !tiers.includes(scenario.tier)) return false;
         if (preset.controls === "fixed") return scenario.vehicleClass === fixedAssignment.vehicleClass && scenario.pattern === fixedAssignment.pattern;
         return preset.includedVehicles.includes(scenario.vehicleClass) && preset.includedPatterns.includes(scenario.pattern);
