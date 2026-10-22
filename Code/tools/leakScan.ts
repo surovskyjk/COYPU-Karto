@@ -1,11 +1,11 @@
-// Scans every tracked file for credentials, keys and environment files before they can be committed
+// Scans every tracked file, or every file of a release staging folder, for credentials, keys and environment files
 import { execFileSync } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
-import { basename, extname, join } from "node:path";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { basename, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
-const binaryExtensions = new Set([".coypu", ".woff2", ".woff", ".png", ".pdf", ".zip", ".ico", ".jpg"]);
+const binaryExtensions = new Set([".coypu", ".woff2", ".woff", ".png", ".pdf", ".zip", ".ico", ".jpg", ".exe", ".dll", ".node", ".wasm"]);
 const maxScannedBytes = 4 * 1024 * 1024;
 
 const forbiddenNames: RegExp[] = [
@@ -24,7 +24,7 @@ const contentRules: Array<{ ruleName: string; pattern: RegExp }> = [
   { ruleName: "credentials in URL", pattern: /[a-z]+:\/\/[^/\s:@"']+:[^/\s@"']+@[^\s"']+/i },
 ];
 
-interface LeakFinding {
+export interface LeakFinding {
   filePath: string;
   lineNumber: number;
   ruleName: string;
@@ -37,13 +37,13 @@ function listCandidateFiles(): string[] {
 }
 
 // Report forbidden file names and secret-looking content of one file
-function scanFile(relativePath: string): LeakFinding[] {
+function scanFile(rootFolder: string, relativePath: string): LeakFinding[] {
   const findings: LeakFinding[] = [];
   const fileName = basename(relativePath);
   if (forbiddenNames.some((pattern) => pattern.test(fileName)) && !relativePath.endsWith("tools/leakScan.ts")) {
     findings.push({ filePath: relativePath, lineNumber: 0, ruleName: "forbidden file name" });
   }
-  const absolutePath = join(repoRoot, relativePath);
+  const absolutePath = join(rootFolder, relativePath);
   if (binaryExtensions.has(extname(fileName).toLowerCase())) return findings;
   if (statSync(absolutePath).size > maxScannedBytes) return findings;
   const lines = readFileSync(absolutePath, "utf8").split(/\r?\n/);
@@ -57,12 +57,39 @@ function scanFile(relativePath: string): LeakFinding[] {
   return findings;
 }
 
-const findings = listCandidateFiles().flatMap((relativePath) => scanFile(relativePath));
-for (const finding of findings) {
-  console.error(`${finding.filePath}:${finding.lineNumber} ${finding.ruleName}`);
+// Every file below a folder as paths relative to it
+function listFolderFiles(rootFolder: string): string[] {
+  const found: string[] = [];
+  const walk = (folderPath: string) => {
+    for (const entryName of readdirSync(folderPath).sort()) {
+      const entryPath = join(folderPath, entryName);
+      if (statSync(entryPath).isDirectory()) walk(entryPath);
+      else found.push(relative(rootFolder, entryPath).replace(/\\/g, "/"));
+    }
+  };
+  walk(rootFolder);
+  return found;
 }
-if (findings.length > 0) {
-  console.error(`leakScan: ${findings.length} potential leak(s), nothing may be committed until they are removed`);
-  process.exit(1);
+
+// Findings of a release staging folder: every file of the application, third-party packages only for key and env files
+export function scanReleaseFolder(rootFolder: string): LeakFinding[] {
+  return listFolderFiles(rootFolder).flatMap((relativePath) => {
+    if (!relativePath.includes("/node_modules/")) return scanFile(rootFolder, relativePath);
+    const fileName = basename(relativePath);
+    const isKeyOrEnv = forbiddenNames.slice(0, 6).some((pattern) => pattern.test(fileName));
+    return isKeyOrEnv ? [{ filePath: relativePath, lineNumber: 0, ruleName: "forbidden file name" }] : [];
+  });
 }
-console.log("leakScan: ok, no credentials, keys or env files found");
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const pathIndex = process.argv.indexOf("--path");
+  const findings = pathIndex >= 0 ? scanReleaseFolder(resolve(process.argv[pathIndex + 1] ?? ".")) : listCandidateFiles().flatMap((relativePath) => scanFile(repoRoot, relativePath));
+  for (const finding of findings) {
+    console.error(`${finding.filePath}:${finding.lineNumber} ${finding.ruleName}`);
+  }
+  if (findings.length > 0) {
+    console.error(`leakScan: ${findings.length} potential leak(s), nothing may be committed or released until they are removed`);
+    process.exit(1);
+  }
+  console.log("leakScan: ok, no credentials, keys or env files found");
+}

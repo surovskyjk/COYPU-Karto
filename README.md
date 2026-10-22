@@ -13,10 +13,22 @@ COYPU Karto/
     CZ/      .coypu files of individual lines, added over time
 ```
 
-Start: `Code/Karto.cmd` (Windows, Node.js 22.18+) or `Code/karto.sh`. Put `.coypu` files (COYPU format v2) into `Data/CZ/`.
+**Install:** download the latest package from [Releases](https://github.com/surovskyjk/COYPU-Karto/releases):
+- `…-win-x64.zip`: Windows, with a bundled Node.js, nothing to install
+- `…-portable.zip`: any system with Node.js 22.18+
+
+Unzip it, put `.coypu` files (COYPU format v2) into `Data/CZ/` and start `Code/Karto.cmd` (or `Code/karto.sh`).
+
+**From source:** `Code/Karto.cmd` (Windows, Node.js 22.18+) or `Code/karto.sh`.
 
 Details, installation and usage: [`Code/README.md`](Code/README.md).
 
 ## Security
 
 No credentials, API keys or tokens are stored anywhere in this project. Environment files and anything secret-like are gitignored, and `npm run check:secrets` scans the tree before committing.
+
+Release packages are built by GitHub Actions from a tagged commit:
+- actions are pinned to commit SHAs and the job tokens have minimal permissions
+- archives are reproducible and contain only runtime dependencies
+- the staged files are scanned for secrets
+- the bundled Node.js is the official build, verified by SHA-256

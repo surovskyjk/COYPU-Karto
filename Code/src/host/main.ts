@@ -41,9 +41,14 @@ function newestModification(folderPath: string): number {
   return newest;
 }
 
-// Build the studio and the embed runtime when they are missing or older than the sources
+// Build the studio and the embed runtime when they are missing or older than the sources, release packages ship them prebuilt
 function ensureBuilt(): void {
   const outputs = [resolve(codeRoot, "dist/web/studio/index.html"), resolve(codeRoot, "dist/embed/kartoEmbed.js")];
+  if (existsSync(resolve(codeRoot, "release.json"))) {
+    if (outputs.every((outputPath) => existsSync(outputPath))) return;
+    console.error("The release package is incomplete, download and extract it again");
+    process.exit(1);
+  }
   const builtAt = Math.min(...outputs.map((outputPath) => (existsSync(outputPath) ? statSync(outputPath).mtimeMs : 0)));
   if (builtAt > newestModification(resolve(codeRoot, "src"))) return;
   console.log("Building the studio and the embed runtime…");

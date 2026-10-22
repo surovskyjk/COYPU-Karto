@@ -68,3 +68,6 @@ Code/tests/fixtures/synthetic/
 
 # Registries written when tools run on test fixtures
 Code/tests/fixtures/_karto/
+
+# Release packages built by Code/tools/packageRelease.ts
+release/

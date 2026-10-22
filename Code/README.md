@@ -6,7 +6,35 @@ Kartografická aplikace pro mapy jízdních dob české železniční sítě z p
 
 ---
 
-## 1. Požadavky a spuštění
+## 1. Instalace z vydání (doporučeno)
+
+Hotové balíčky jsou na stránce **Releases** repozitáře (<https://github.com/surovskyjk/COYPU-Karto/releases>). Repozitář je soukromý, proto se stahuje po přihlášení do GitHubu.
+
+| Soubor | Pro koho |
+|---|---|
+| `COYPU-Karto-<verze>-win-x64.zip` | Windows 10/11 x64. Obsahuje vlastní ověřený Node.js, **nic se neinstaluje**. |
+| `COYPU-Karto-<verze>-portable.zip` | Windows, macOS i Linux s nainstalovaným Node.js 22.18+. |
+| `SHA256SUMS.txt` | Kontrolní součty archivů. |
+
+**Postup:**
+
+1. Stáhněte archiv a ověřte kontrolní součet. V PowerShellu: `Get-FileHash .\COYPU-Karto-0.1.0-win-x64.zip`. Hodnota se musí shodovat s řádkem v `SHA256SUMS.txt`.
+2. Pokud Windows u staženého archivu hlásí původ z internetu, otevřete *Vlastnosti* archivu a zaškrtněte *Odblokovat*.
+3. Rozbalte archiv kamkoli, například do `Dokumenty\COYPU Karto`.
+4. Soubory `.coypu` vložte do `Data\CZ`.
+5. Spusťte `Code\Karto.cmd`, na macOS/Linuxu `Code/karto.sh`.
+
+**Aktualizace na novou verzi:** zavřete Karto, rozbalte nový archiv do stejné složky a potvrďte přepsání souborů. Archiv neobsahuje vaše data v `Data/` (včetně `Data/CZ/_karto`), nastavení `Code/config/karto.local.json` ani exporty v `Code/exports/`, takže zůstanou zachované.
+
+**Co balíček obsahuje a co dělá:**
+
+- sestavené studio, zdrojové kódy hostitele a jen běhové závislosti; bez testů, nástrojů a vývojových balíčků
+- ve Windows verzi oficiální podepsaný `node.exe` ověřený při sestavení podle SHA-256
+- žádné spustitelné soubory kromě `node.exe`, jen čitelné skripty `.cmd` a `.sh`
+- `THIRD_PARTY_NOTICES.txt` s licencemi přibalených součástí a `Code/release.json` s verzí a commitem, ze kterého balíček vznikl
+- aplikace se nepřipojuje k internetu, server naslouchá jen na `127.0.0.1`
+
+## 2. Spuštění ze zdrojových kódů
 
 - Windows 10/11 s Microsoft Edge (je součástí systému) nebo libovolný systém s Chrome/Chromium.
 - [Node.js](https://nodejs.org) **22.18 nebo novější** (spouští TypeScript přímo, bez překladu).
@@ -23,7 +51,7 @@ node src/host/main.ts --data <složka>     # jiná složka s daty než Data/CZ
 node src/host/main.ts --port 47800        # pevný port místo náhodného
 ```
 
-## 2. Data: `Data/CZ/*.coypu`
+## 3. Data: `Data/CZ/*.coypu`
 
 - Karto čte soubory **COYPU formátu v2**, které obsahují položku `karto/dataset.json` (COYPU od commitu „Expres 230 preset, Os/Sp/Ex stopping patterns, scenario matrix and .coypu v2 with Karto dataset“).
 - Z archivu se čte **pouze** tato položka (přes centrální adresář ZIP), ne celý `project.json`.
@@ -75,7 +103,7 @@ Na LOD 1 a LOD 2 se úseky mezi uzly pouze sčítají z uložených mezizastávk
 
 **Evidence souborů.** Karto si do `Data/CZ/_karto/fileRegistry.json` zapisuje, kdy každý soubor poprvé uviděl (`firstSeenAt`) a kdy se naposledy změnil jeho dataset (`contentChangedAt`). Pro soubory, které už ve složce byly, použije datum vytvoření souboru. Soubor se spravuje automaticky, záznamy smazaných souborů zmizí a ručně ho upravovat není potřeba.
 
-## 3. Studio
+## 4. Studio
 
 | Karta | Obsah |
 |---|---|
@@ -136,7 +164,7 @@ Karta *Tratě* nahrazuje původní kartu *Data*. Pro každý soubor ukazuje:
 
 Sloupce lze řadit kliknutím na záhlaví. Filtrovat lze textem (číslo, název, soubor), kategorií, elektrizací a stavem. Patička sčítá délku, elektrizované kilometry s podílem a úzkorozchodné kilometry. *Export CSV* uloží viditelné řádky (UTF-8 s BOM, středníky a desetinné čárky, takže soubor otevře přímo český Excel).
 
-## 4. Tisk: PDF a PNG
+## 5. Tisk: PDF a PNG
 
 V kartě *Tisk a export* nastavíte:
 
@@ -174,7 +202,7 @@ Tlačítkem *Převzít výřez z mapy* se použije výřez z karty Mapa.
 
 Soubory se ukládají do `Code/exports/`. Tu lze změnit v `exportFolder` a Git ji ignoruje.
 
-## 5. HTML mapa pro WordPress / Elementor
+## 6. HTML mapa pro WordPress / Elementor
 
 1. Karta **HTML pro web** → zvolte výšku mapy, ovládání (plné / pevný scénář), podrobnou geometrii, hranice obcí a rychlostní profily.
 2. *Vygenerovat HTML* uloží do `Code/exports/` tři soubory:
@@ -208,7 +236,7 @@ node src/host/cli.ts export --format html --preset exports/coypuKarto.preset.jso
 - Návštěvníci bez Bahnschriftu (macOS, iOS, Android) dostanou vložené záložní písmo **Barlow Semi Condensed** (SIL OFL, `assets/fonts/OFL.txt`).
 - Bahnschrift se do webu nevkládá, protože to licence Microsoftu nedovoluje.
 
-## 6. Podkladová mapa
+## 7. Podkladová mapa
 
 `assets/basemap/basemap.json` obsahuje generalizované vrstvy ve WGS84, každou ve třech úrovních detailu. Dodaná startovní verze obsahuje **státní hranici** (Natural Earth 1:10m) a **orientační hranice krajů** (Natural Earth admin-1, oříznuté státní hranicí). Řeky, dálnice a hranice obcí doplňte z oficiálních nebo otevřených dat:
 
@@ -227,7 +255,7 @@ npm run basemap -- --highways <silnice.shp>       --filter "<výraz mapshaper>" 
   - alternativa pro vodní toky a dálnice: OpenStreetMap (výřez Geofabrik pro Českou republiku, vrstvy `waterways` / `roads` s filtrem např. `fclass == 'motorway'`)
 - Popisek `--label` se objeví v tiráži.
 
-## 7. Konfigurace
+## 8. Konfigurace
 
 | Soubor | Účel |
 |---|---|
@@ -244,7 +272,7 @@ Proměnné prostředí pro testy a automatizaci:
 - `KARTO_EXPORT_FOLDER`: složka exportů
 - `KARTO_BROWSER`: cesta k prohlížeči
 
-## 8. Příkazová řádka
+## 9. Příkazová řádka
 
 ```
 node src/host/cli.ts compile [--data <složka>] [--crs EPSG:5514] [--out network.json]
@@ -253,7 +281,7 @@ node src/host/cli.ts export --format pdf|png|html --preset <preset.json> [--data
 
 Preset pro PDF/PNG má tvar tiskové úlohy studia (viz `src/core/print/printJob.ts`). Preset pro HTML je soubor `*.preset.json` z HTML exportu.
 
-## 9. Architektura
+## 10. Architektura
 
 ```
 src/core/     sdílené jádro bez DOM: model, scénáře, jízdní doby, LOD, scéna, popisky, SVG, legenda, vyhledávání, kodek, tisk, i18n
@@ -276,7 +304,7 @@ tools/        podkladová mapa, generátor syntetické sítě, lint komentářů
   - v tisku navíc odkazové čáry
   - v interaktivní mapě se popisky přepočítají po skončení gesta a zachovávají předchozí polohy
 
-## 10. Vývoj a testy
+## 11. Vývoj a testy
 
 ```
 npm run build          # studio, tisková stránka a runtime pro HTML
@@ -291,6 +319,20 @@ npm run check          # typecheck + ESLint + lint komentářů + kontrola tajem
   - komentáře jen anglicky a jednořádkové
   - kontroluje ESLint a `npm run lint:comments`
 
+**Vydání nové verze:**
+
+1. Zvyšte verzi v `package.json` a `src/host/version.ts` a doplňte oddíl do `CHANGELOG.md`.
+2. Commit sloučte do `main`.
+3. Na GitHubu spusťte workflow **Release** (*Actions → Release → Run workflow*) s číslem verze, nebo pushněte značku `v<verze>`.
+4. Workflow:
+   - spustí všechny kontroly a testy
+   - sestaví reprodukovatelné archivy (`node tools/packageRelease.ts --version <verze>`)
+   - ověří Windows balíček na čistém Windows bez nainstalovaného Node.js
+   - vytvoří vydání s archivy a `SHA256SUMS.txt`
+5. Používá jen dočasný `GITHUB_TOKEN`, žádné uložené přihlašovací údaje.
+
+Balíčky lze sestavit i lokálně stejným příkazem. Výsledek je v `release/` a stejný commit dá bajtově shodné archivy.
+
 **Bezpečnost:**
 
 - Server poslouchá jen na `127.0.0.1`, kontroluje hlavičky `Host` a `Origin` a nepovoluje CORS.
@@ -304,7 +346,9 @@ npm run check          # typecheck + ESLint + lint komentářů + kontrola tajem
 
 COYPU Karto turns COYPU v2 projects (`karto/dataset.json` inside each `.coypu`) into cartographic travel time maps of the Czech railway network.
 
-- **Run:** `Code/Karto.cmd` (Node.js 22.18+). It opens the studio in a chromeless Edge window.
+- **Install:** download `COYPU-Karto-<version>-win-x64.zip` from the private Releases page (bundled, checksum-verified Node.js, nothing to install) or the portable ZIP (needs Node.js 22.18+). Verify it against `SHA256SUMS.txt`, unzip, put `.coypu` files into `Data/CZ` and run `Code/Karto.cmd`. To update, extract the new archive over the same folder; your data, local settings and exports are not part of the archive and stay.
+- **Run from source:** `Code/Karto.cmd` (Node.js 22.18+). It opens the studio in a chromeless Edge window.
+- **Release:** run the *Release* workflow with a version. It tests, builds reproducible archives, smoke tests the Windows package and publishes the release using only the temporary `GITHUB_TOKEN`.
 - **Studio:**
   - three-tier semantic zoom
   - uniform or category-based composite scenarios
