@@ -277,7 +277,7 @@
   "timesReverse": "Reverse",
   "timesStale": "These results are out of date: stops, vehicles, speed profiles or the alignment changed since the run.",
   "timesPickCell": "Pick a matrix cell to see its legs between stops.",
-  "timesRelaxed": "A leg is shorter than its raw running time: the rounded time of the whole run cannot round every leg up.",
+  "timesRelaxed": "The origin to destination time is longer than the rounded time with margins, so that no leg or stretch of legs is shorter than its raw running time.",
   "timesColSegment": "Segment",
   "timesColLength": "Length [km]",
   "timesColRaw": "Raw [mm:ss]",

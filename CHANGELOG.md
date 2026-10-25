@@ -13,7 +13,7 @@ První vydání COYPU Karto, nástroje pro kartografické mapy jízdních dob na
 **Funkce**
 
 - Načítání souborů COYPU v2 ze složky `Data/CZ` s automatickým znovunačtením. Trasa a stanice se berou z `karto/dataset.json`, jízdní doby nezaokrouhlené z `project.json`. Všude se zobrazují ve formátu COYPU **mm:ss**.
-- Teoretické doby odpovídají přesně COYPU. Doby podle jízdního řádu se počítají pravidly COYPU a každá je násobkem kroku zaokrouhlení (např. 30 s): úsek, sloučený úsek i celá trať. Stejné hodnoty ukazuje COYPU s opravou `Code/tools/fixture/coypuScheduleGrid.patch`.
+- Teoretické doby odpovídají přesně COYPU. Doby podle jízdního řádu se počítají pravidly COYPU. Každá je násobkem kroku zaokrouhlení (např. 30 s) a není kratší než čistá jízdní doba: úsek, sloučený úsek i celá trať. Stejné hodnoty ukazuje COYPU s úpravou `Code/tools/fixture/coypuScheduleGrid.patch`.
 - Zdroj jízdních dob: *Matice scénářů* nebo *Klasická simulace* (panel Statistika trati › Rozpis jízdní doby), pro celou mapu i pro jednotlivé tratě. Vybrat lze každé vozidlo z dat, i mimo třídy RS1 / BEMU / Expres.
 - Interaktivní mapa se třemi úrovněmi detailu, jednotným scénářem nebo scénářem podle kategorie tratí, šipkami směru, vyhledáváním a inspekční kartou s maximální dosaženou rychlostí úseku. Mapu lze vždy oddálit na celé Česko (tlačítko **CZ**, klávesa 9). Volitelný souřadnicový systém, výchozí S-JTSK.
 - Podkladová mapa z jedné topologie ČÚZK INSPIRE: státní hranice, hranice krajů, okresů (od LOD 2) a obcí (LOD 3), každá hranice se kreslí jen jednou. Řeky a dálnice z OpenStreetMap přes Overture Maps. Každou vrstvu lze vypnout.
@@ -35,8 +35,12 @@ První vydání COYPU Karto, nástroje pro kartografické mapy jízdních dob na
 - Nově se čtou výsledky klasické simulace a všechna vozidla z dat, dříve se vozidla mimo tři třídy zahazovala.
 - Mapu lze oddálit na celé Česko i s jedinou tratí v datech.
 - Nová podkladová mapa bez dvojitých hranic, s okresy, obcemi, řekami a dálnicemi. Podklad se kreslí jen ve viditelném výřezu.
-- Jízdní doby podle jízdního řádu jsou vždy v celých krocích zaokrouhlení. Dříve se u Os s mnoha krátkými úseky (např. trať 110 Kralupy – Louny) úseky vůbec nezaokrouhlovaly (02:51, 08:09) a zbytek pobytů 15 s se přičítal jednomu úseku. Doba O→D se nemění. Úseky dostanou svou čistou dobu zaokrouhlenou nahoru, pokud to O→D dovolí, jinak se o krok níž posunou úseky, které tím ztratí nejméně. Pobyty kratší než krok se rozdělí po celých krocích (15 s se střídá po 30 s a 0 s). Příčinou byla pravidla COYPU, oprava pro COYPU je v `Code/tools/fixture/coypuScheduleGrid.patch`.
-- Inspekční karta úseku a karta *Jízdní doby* ukazují maximální dosaženou rychlost úseku. U klasické simulace se odečte z uložené rychlosti. U matice scénářů ji ukládá COYPU s opravou výše, starší soubory ji nemají.
+- Jízdní doby podle jízdního řádu jsou vždy v celých krocích zaokrouhlení a nikdy nejsou kratší než čistá jízdní doba. Dříve se u Os s mnoha krátkými úseky (např. trať 110 Kralupy – Louny) úseky vůbec nezaokrouhlovaly (02:51, 08:09) a zbytek pobytů 15 s se přičítal jednomu úseku.
+  - Celá jízda s přirážkami se dál zaokrouhluje jednou, takže se zaokrouhlení úseků nesčítá.
+  - Každý úsek dostane svou čistou dobu zaokrouhlenou nahoru. Pobyt 15 s se zaokrouhlí na 0 s, pokud ho pokryje následující úsek, jinak na 30 s.
+  - Doba O→D se prodlouží jen tehdy, když se do ní úseky nevejdou, a to o nejmenší potřebný počet kroků. Na trati 110 jde o polovinu jízd Os, o 30 s nebo 60 s.
+  - Stejná pravidla pro COYPU jsou v `Code/tools/fixture/coypuScheduleGrid.patch`.
+- Inspekční karta úseku a karta *Jízdní doby* ukazují maximální dosaženou rychlost úseku. U klasické simulace se odečte z uložené rychlosti. U matice scénářů ji ukládá COYPU s úpravou výše, starší soubory ji nemají.
 
 **Bezpečnost**
 
@@ -52,7 +56,7 @@ První vydání COYPU Karto, nástroje pro kartografické mapy jízdních dob na
 
 - interactive travel time and network maps from COYPU v2 files, zoomable to the whole of Czechia
 - travel times exactly as COYPU shows them (mm:ss, unrounded values from `project.json`), from the scenario matrix or the classical simulation, for every vehicle in the data
-- every scheduled time a whole rounding step (sections, merged sections and whole runs, the origin to destination time unchanged), matching COYPU with `Code/tools/fixture/coypuScheduleGrid.patch`
+- every scheduled time a whole rounding step and never below the raw time (sections, merged sections and whole runs). The run is rounded once and raised only when it cannot hold every section rounded up. This matches COYPU with `Code/tools/fixture/coypuScheduleGrid.patch`.
 - the highest simulated speed of each section in the hover card and the *Travel times* tab
 - a *Travel times* tab with the COYPU scenario matrix, track statistics and the COYPU CSV export
 - a basemap from one ČÚZK boundary topology (state, region, district and municipality borders, each drawn once) with OSM rivers and motorways, every layer switchable

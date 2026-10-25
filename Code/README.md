@@ -81,13 +81,14 @@ node src/host/main.ts --port 47800        # pevný port místo náhodného
 
 Teoretická doba T_raw-th je čistá jízdní doba ze simulace. Jízdní doba podle jízdního řádu T_sch se počítá pravidly COYPU (`schedule_rules.py`, přeneseno se stejným pořadím operací):
 
-- přirážky podle `scheduleSettings` a **jedno zaokrouhlení celé jízdy** O→D na krok (např. 30 s)
-- rozdělení na mezizastávkové úseky v **celých krocích**: každý úsek dostane svou čistou dobu zaokrouhlenou nahoru, pokud to zaokrouhlená doba celé jízdy dovolí. Jinak se o krok níž posunou ty úseky, které tím ztratí nejméně (typicky Os s mnoha krátkými úseky). Takový úsek je pak o několik sekund kratší než jeho čistá doba, což karta *Jízdní doby* oznámí.
-- **pobyty v celých krocích**: zlomek kroku, který pobyty kratší než krok (např. 15 s) nechají, připadne pobytům. Rozdělí se podle kumulovaného pobytu, takže se zastávky s 15 s střídají po 30 s a 0 s.
+- přirážky podle `scheduleSettings` a **jedno zaokrouhlení celé jízdy** O→D na krok (např. 30 s), takže se zaokrouhlení jednotlivých úseků nesčítá
+- **jízdní doba podle jízdního řádu nikdy není kratší než čistá jízdní doba**: každý úsek dostane svou čistou dobu zaokrouhlenou nahoru
+- **pobyty v celých krocích**: pobyt kratší než krok (např. 15 s) se zaokrouhlí dolů (0 s), pokud následující úsek po zaokrouhlení nahoru pokryje i jeho zbytek. Jinak se zaokrouhlí nahoru (30 s). Žádný úsek ani žádný sloučený úsek s pobyty tak není kratší než čistá doba.
+- Pokud se úseky a pobyty vejdou do jednou zaokrouhlené doby O→D, ta se nemění a zbylé kroky dostanou úseky podle své čisté doby. Jinak se O→D prodlouží o nejmenší potřebný počet kroků a karta *Jízdní doby* to oznámí. Na trati 110 Kralupy – Louny se to týká poloviny jízd Os, o 30 s nebo 60 s.
 
-Každá doba T_sch v mapě, kartě i tisku je tak násobkem kroku, a to pro úsek, sloučený úsek na LOD 1 a 2 (úseky plus pobyty mezi nimi) i celou trať (přímo hodnota O→D). Starší COYPU v takových případech úseky nezaokrouhloval a zbytek pobytu přičítal jednomu úseku. Oprava pro COYPU je v `tools/fixture/coypuScheduleGrid.patch` (`git apply` v kořeni COYPU). Shodu s COYPU s touto opravou hlídají jednotkové testy proti referenci, kterou vytváří přímo kód COYPU (`tools/fixture/makeCoypuReference.py`, `tools/fixture/makeScheduleFixture.py`).
+Každá doba T_sch v mapě, kartě i tisku je tak násobkem kroku a není kratší než T_raw-th, a to pro úsek, sloučený úsek na LOD 1 a 2 (úseky plus pobyty mezi nimi) i celou trať (přímo hodnota O→D). Starší COYPU úseky Os s mnoha zastávkami nezaokrouhloval a zbytek pobytu přičítal jednomu úseku. Úprava pro COYPU je v `tools/fixture/coypuScheduleGrid.patch` (`git apply` v kořeni COYPU). Shodu s COYPU s touto úpravou hlídají jednotkové testy proti referenci, kterou vytváří přímo kód COYPU (`tools/fixture/makeCoypuReference.py`, `tools/fixture/makeScheduleFixture.py`).
 
-**Maximální dosažená rychlost** úseku je v inspekční kartě a v kartě *Jízdní doby*. U klasické simulace se odečte z uložené křivky rychlosti, u matice scénářů ji ukládá COYPU s opravou výše (`maxSpeedKmh` u každého úseku). Soubory ze starších COYPU ji v matici nemají a karta ukáže „není v souboru COYPU“.
+**Maximální dosažená rychlost** úseku je v inspekční kartě a v kartě *Jízdní doby*. U klasické simulace se odečte z uložené křivky rychlosti, u matice scénářů ji ukládá COYPU s úpravou výše (`maxSpeedKmh` u každého úseku). Soubory ze starších COYPU ji v matici nemají a karta ukáže „není v souboru COYPU“.
 
 **Vozidla.** První vozidlo každé třídy RS1 / BEMU / Expres (podle `config/vehicleAliases.json`) se vybírá pod názvem třídy, takže jedna volba platí pro všechny tratě. Každé další vozidlo (jiné vozidlo nebo druhé vozidlo stejné třídy) se nabízí pod svým názvem, nic se nezahazuje.
 
@@ -340,7 +341,7 @@ npm run test:e2e       # end-to-end testy (Playwright, po npm run build)
 npm run check          # typecheck + ESLint + lint komentářů + kontrola tajemství + testy
 ```
 
-- Testovací data: skutečný soubor COYPU v2 trati 092 (`tests/fixtures/kralupyNeratovice092.coypu`) vygenerovaný headless během COYPU (`tools/fixture/makeCoypuFixture.py`). Obce a počty obyvatel v něm jsou ilustrativní. Referenci jízdních dob tak, jak je ukazuje COYPU (`tests/fixtures/kralupyNeratovice092.reference.json`), vytváří přímo kód COYPU s opravou `tools/fixture/coypuScheduleGrid.patch`: `python tools/fixture/makeCoypuReference.py --coypu <COYPU> --source tests/fixtures/kralupyNeratovice092.coypu --output tests/fixtures/kralupyNeratovice092.reference.json` (stačí `numpy`). Úseky a jízdní řád matice trati 110 Kralupy – Louny (Os s pobyty 15 s, krok 30 s) jsou v `tests/fixtures/kralupyLouny110.schedule.json` z `tools/fixture/makeScheduleFixture.py`. Dále syntetická síť (`node tools/makeSyntheticNetwork.ts <složka> [kopie]`).
+- Testovací data: skutečný soubor COYPU v2 trati 092 (`tests/fixtures/kralupyNeratovice092.coypu`) vygenerovaný headless během COYPU (`tools/fixture/makeCoypuFixture.py`). Obce a počty obyvatel v něm jsou ilustrativní. Referenci jízdních dob tak, jak je ukazuje COYPU (`tests/fixtures/kralupyNeratovice092.reference.json`), vytváří přímo kód COYPU s úpravou `tools/fixture/coypuScheduleGrid.patch`: `python tools/fixture/makeCoypuReference.py --coypu <COYPU> --source tests/fixtures/kralupyNeratovice092.coypu --output tests/fixtures/kralupyNeratovice092.reference.json` (stačí `numpy`). Úseky a jízdní řád matice trati 110 Kralupy – Louny (Os s pobyty 15 s, krok 30 s) jsou v `tests/fixtures/kralupyLouny110.schedule.json` z `tools/fixture/makeScheduleFixture.py`. Dále syntetická síť (`node tools/makeSyntheticNetwork.ts <složka> [kopie]`).
 - Konvence:
   - camelCase pro proměnné, funkce, vlastnosti, konstanty, soubory i CSS třídy
   - komentáře jen anglicky a jednořádkové
@@ -381,7 +382,7 @@ COYPU Karto turns COYPU v2 projects (`karto/dataset.json` and the travel time pa
   - three-tier semantic zoom
   - uniform or category-based composite scenarios
   - raw (T_raw-th) or scheduled (T_sch) times exactly as COYPU shows them, in its mm:ss format, from the scenario matrix (unrounded values of `project.json`) or from the classical simulation (track statistics per vehicle); every vehicle of the data can be chosen
-  - every scheduled time a whole rounding step: the run is rounded once, legs and dwells are split in whole steps (a leg drops one step below its raw time only when the rounded run cannot round every leg up). COYPU needs `tools/fixture/coypuScheduleGrid.patch` for the same values.
+  - every scheduled time a whole rounding step and never below the raw time: the run with its margins is rounded once, every leg is rounded up, and a short dwell is rounded down where the next leg covers it. The run is raised by the fewest steps only when its rounded time cannot hold that. COYPU needs `tools/fixture/coypuScheduleGrid.patch` for the same values.
   - the highest simulated speed of each section in the hover card and the *Travel times* tab, from the classical simulation or from scenario matrices of a patched COYPU
   - a *Travel times* tab with the COYPU scenario matrix and track statistics of each line and the COYPU matrix CSV export
   - direction arrows

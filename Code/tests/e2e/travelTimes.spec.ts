@@ -82,11 +82,11 @@ test("lists the scenario matrix and the classical simulation of a line with the 
   const downloadPromise = page.waitForEvent("download");
   await page.click("button[data-action=exportMatrixCsv]");
   const csv = readFileSync(await (await downloadPromise).path(), "utf8");
-  expect(csv.split("\n")[1]).toBe("100|v0|Os|forward,100,0,DMU BR 650 (CD 840),Os,forward,Neratovice → Kralupy nad Vltavou,ok,1180.6,1057.5,937.5,120.0,1110.0,s001,s002,0.376,5.038,4.662,217.1,210.0,30.0");
+  expect(csv.split("\n")[1]).toBe("100|v0|Os|forward,100,0,DMU BR 650 (CD 840),Os,forward,Neratovice → Kralupy nad Vltavou,ok,1180.6,1057.5,937.5,120.0,1170.0,s001,s002,0.376,5.038,4.662,217.1,240.0,30.0");
   await page.getByRole("radio", { name: "Klasická simulace (Statistika trati)", exact: true }).click();
   await expect(page.locator(".studioCards")).toContainText("19:19");
   await expect(page.locator(".studioCards")).toContainText("17:16");
-  await expect(page.locator(".studioCards")).toContainText("18:00");
+  await expect(page.locator(".studioCards")).toContainText("18:30");
 });
 
 test("draws the classical simulation on the map in the direction it was run", async ({ page }) => {

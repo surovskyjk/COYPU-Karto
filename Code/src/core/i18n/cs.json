@@ -277,7 +277,7 @@
   "timesReverse": "Opačně",
   "timesStale": "Tyto výsledky jsou zastaralé: od výpočtu se změnily zastávky, vozidla, rychlostní profily nebo trasa.",
   "timesPickCell": "Vyberte buňku matice, zobrazí se úseky mezi zastávkami.",
-  "timesRelaxed": "Některý úsek je kratší než jeho čistá jízdní doba: zaokrouhlená jízdní doba celé trasy nestačí na zaokrouhlení každého úseku nahoru.",
+  "timesRelaxed": "Doba O→D je delší než zaokrouhlená doba s přirážkami, aby žádný úsek ani úsek s pobyty nebyl kratší než jeho čistá jízdní doba.",
   "timesColSegment": "Úsek",
   "timesColLength": "Délka [km]",
   "timesColRaw": "Čistá [mm:ss]",
