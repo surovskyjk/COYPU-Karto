@@ -40,12 +40,15 @@ describe("scenario matrix parity", () => {
     }
   });
 
-  it("keeps the scheduled origin to destination time COYPU stored in the dataset", async () => {
+  it("keeps the once rounded origin to destination time COYPU stored in the dataset unless a leg would fall below its raw time", async () => {
     const result = await readCoypuArchive(fixturePath);
     if (result.kind !== "ok") throw new Error("fixture unreadable");
     for (const stored of result.dataset.travelTimes.scenarios.filter((scenario) => scenario.status === "ok")) {
       const scenario = source.scenarios.find((candidate) => candidate.source === "matrix" && candidate.tier === stored.profileKey && candidate.vehicleIndex === stored.vehicleIndex && candidate.pattern === stored.patternKey && candidate.direction === stored.direction) as TravelScenario;
-      expect(Math.round((scenario.scheduledOriginDestS ?? 0) * 10) / 10).toBe(stored.scheduledOriginDestS);
+      const scheduledS = Math.round((scenario.scheduledOriginDestS ?? 0) * 10) / 10;
+      if (scenario.isLegRoundingRelaxed) expect(scheduledS).toBeGreaterThan(stored.scheduledOriginDestS ?? 0);
+      else expect(scheduledS).toBe(stored.scheduledOriginDestS);
+      scenario.legs.forEach((leg) => expect(leg.scheduledRunS ?? 0).toBeGreaterThanOrEqual(leg.rawRunS ?? 0));
     }
   });
 });

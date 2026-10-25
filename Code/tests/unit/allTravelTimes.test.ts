@@ -65,7 +65,7 @@ describe("classical simulation on the map", () => {
     const scene = buildScene(network, null, { ...classicalState, metric: "raw" }, display, 3);
     expect(scene.timeLabels.map((label) => label.text)).toEqual(["03:33", "02:39", "02:41", "03:54", "02:26"]);
     const scheduled = buildScene(network, null, classicalState, display, 1);
-    expect(scheduled.timeLabels.map((label) => label.text)).toEqual(["18:00"]);
+    expect(scheduled.timeLabels.map((label) => label.text)).toEqual(["18:30"]);
     expect(scene.segments.every((segment) => segment.source === "classical" && segment.tier === "150")).toBe(true);
   });
 

@@ -80,49 +80,39 @@ index a60dafb..9c61d7f 100644
  
      cell["originStopId"] = reachableStops[0][3]
 diff --git a/schedule_rules.py b/schedule_rules.py
-index ac0ac76..e712426 100644
+index ac0ac76..c1c9128 100644
 --- a/schedule_rules.py
 +++ b/schedule_rules.py
-@@ -99,14 +99,48 @@ def apportionSteps(totalSteps, weights, minSteps=None):
+@@ -99,14 +99,38 @@ def apportionSteps(totalSteps, weights, minSteps=None):
      return steps, ranking
  
  
 -# Scheduled origin to destination time and the legs between stops for one cell
-+# Leg minimums in whole steps: each leg keeps its raw time rounded up while the steps allow it, otherwise the
-+# legs that lose the least by dropping to the step below give way first
-+def legMinimumSteps(legTimesS, totalSteps, stepS):
-+    minimums = [math.ceil(runTimeS / stepS - EPSILON) for runTimeS in legTimesS]
-+    floorSteps = [math.floor(runTimeS / stepS + EPSILON) for runTimeS in legTimesS]
-+    cheapestFirst = sorted(range(len(legTimesS)),
-+                           key=lambda index: (legTimesS[index] - floorSteps[index] * stepS, index))
-+    for index in cheapestFirst:
-+        if sum(minimums) <= totalSteps:
-+            break
-+        minimums[index] = floorSteps[index]
-+    # Not even the steps below every raw time fit, so only the weights decide
-+    if sum(minimums) > totalSteps:
-+        return [0] * len(legTimesS)
-+    return minimums
++# Smallest whole steps that keep the timetable at or above the raw run: every leg rounded up, every dwell rounded
++# down where the next leg still keeps each stretch from a departure to a later arrival at or above its raw time,
++# otherwise rounded up
++def scheduleDwellSteps(legTimesS, dwellsS, stepS):
++    legSteps = [math.ceil(runTimeS / stepS - EPSILON) for runTimeS in legTimesS]
++    dwellSteps = []
++    # Scheduled minus raw time at the current event, and the largest such slack at any departure so far
++    slackS = 0.0
++    maxDepartureSlackS = 0.0
++    for index, dwellS in enumerate(dwellsS):
++        slackS += legSteps[index] * stepS - legTimesS[index]
++        downSteps = math.floor(dwellS / stepS + EPSILON)
++        nextLegSlackS = legSteps[index + 1] * stepS - legTimesS[index + 1]
++        if slackS - (dwellS - downSteps * stepS) + nextLegSlackS >= maxDepartureSlackS - EPSILON:
++            steps = downSteps
++        else:
++            steps = math.ceil(dwellS / stepS - EPSILON)
++        slackS += steps * stepS - dwellS
++        maxDepartureSlackS = max(maxDepartureSlackS, slackS)
++        dwellSteps.append(steps)
++    return legSteps, dwellSteps
 +
 +
-+# Scheduled dwell of every intermediate stop in whole steps: the cumulative dwell rounded to the nearest step,
-+# the last stop takes what the total still needs
-+def distributeDwellSteps(dwellsS, totalSteps, stepS):
-+    steps = []
-+    reachedSteps = 0
-+    cumulativeS = 0.0
-+    for dwellS in dwellsS:
-+        cumulativeS += max(float(dwellS), 0.0)
-+        nextSteps = min(math.floor(cumulativeS / stepS + 0.5 + EPSILON), totalSteps)
-+        steps.append(nextSteps - reachedSteps)
-+        reachedSteps = nextSteps
-+    if steps:
-+        steps[-1] += totalSteps - reachedSteps
-+    return steps
-+
-+
-+# Scheduled origin to destination time, the legs between stops and the intermediate dwells for one cell,
-+# every value a whole number of rounding steps
++# Scheduled origin to destination time, the legs between stops and the intermediate dwells for one cell: the run
++# with its margins rounded once, raised only when that would leave a leg or a stretch of legs below its raw time
  def computeScheduledTimes(legRunTimesS, intermediateDwellS, lengthKm, margin,
                            roundingStepMin=DEFAULT_ROUNDING_STEP_MIN,
 -                          roundingMode=DEFAULT_ROUNDING_MODE):
@@ -136,10 +126,17 @@ index ac0ac76..e712426 100644
  
      runningS = sum(legTimes)
      dwellS = max(float(intermediateDwellS), 0.0)
-@@ -127,26 +161,23 @@ def computeScheduledTimes(legRunTimesS, intermediateDwellS, lengthKm, margin,
+@@ -120,33 +144,32 @@ def computeScheduledTimes(legRunTimesS, intermediateDwellS, lengthKm, margin,
+     roundedS = quantizeSeconds(unroundedS, stepS, roundingMode)
+     roundedS = max(roundedS, quantizeSeconds(dwellS, stepS, "up"))
+ 
+-    availableS = roundedS - dwellS
+     if runningS > 0.0:
+         weights = [runTimeS / runningS for runTimeS in legTimes]
+     else:
          weights = [1.0 / len(legTimes)] * len(legTimes)
  
-     totalSteps = max(math.floor(availableS / stepS + EPSILON), 0)
+-    totalSteps = max(math.floor(availableS / stepS + EPSILON), 0)
 -    # A leg must never be scheduled shorter than the train needs for it
 -    minSteps = [math.ceil(runTimeS / stepS - EPSILON) for runTimeS in legTimes]
 -    steps, ranking = apportionSteps(totalSteps, weights, minSteps)
@@ -148,35 +145,40 @@ index ac0ac76..e712426 100644
 -        # The proportional split is exact but not on the step grid, and the cell says so
 -        scheduledLegs = [availableS * weight for weight in weights]
 -        isRelaxed = True
--    else:
++    # Without the dwell of every stop the whole dwell is taken at the first intermediate stop
++    if intermediateDwellsS is not None:
++        dwellsS = [max(float(value), 0.0) for value in intermediateDwellsS]
+     else:
 -        scheduledLegs = [count * stepS for count in steps]
 -        # A dwell that is not a multiple of the step leaves a fraction below one step for one leg
 -        leftoverS = availableS - totalSteps * stepS
 -        scheduledLegs[ranking[0]] += max(leftoverS, 0.0)
 -        isRelaxed = False
-+    steps, _ = apportionSteps(totalSteps, weights, legMinimumSteps(legTimes, totalSteps, stepS))
-+    scheduledLegs = [count * stepS for count in steps]
++        dwellsS = ([dwellS] + [0.0] * (len(legTimes) - 2)) if len(legTimes) > 1 else []
++    legSteps, dwellSteps = scheduleDwellSteps(legTimes, dwellsS, stepS)
++    roundedSteps = int(round(roundedS / stepS))
++    minimalSteps = sum(legSteps) + sum(dwellSteps)
++    totalSteps = max(roundedSteps, minimalSteps)
 +
-+    # The fraction of a step the legs leave over belongs to the dwells, which take whole steps as well
-+    dwellSteps = max(int(round(roundedS / stepS)) - totalSteps, 0)
-+    # Without the dwell of every stop the list holds the scheduled dwell of the whole run
-+    dwellsS = intermediateDwellsS if intermediateDwellsS is not None else [dwellS]
-+    scheduledDwells = [count * stepS for count in distributeDwellSteps(dwellsS, dwellSteps, stepS)]
++    # Steps the rounded run has beyond the minimum go to the legs by their raw time
++    legTotalSteps = totalSteps - sum(dwellSteps)
++    steps, _ = apportionSteps(legTotalSteps, weights, legSteps)
  
      return {
-         "scheduledOriginDestS": roundedS,
-         "scheduledLegsS": scheduledLegs,
+-        "scheduledOriginDestS": roundedS,
+-        "scheduledLegsS": scheduledLegs,
 -        "scheduledRunningS": availableS,
 -        "isLegRoundingRelaxed": isRelaxed,
-+        "scheduledDwellsS": scheduledDwells,
-+        "scheduledRunningS": totalSteps * stepS,
-+        # One rounding of the whole run may leave a leg below its raw time, and the cell says so
-+        "isLegRoundingRelaxed": any(scheduledLeg < runTimeS - EPSILON
-+                                    for scheduledLeg, runTimeS in zip(scheduledLegs, legTimes)),
++        "scheduledOriginDestS": totalSteps * stepS,
++        "scheduledLegsS": [count * stepS for count in steps],
++        "scheduledDwellsS": [count * stepS for count in dwellSteps],
++        "scheduledRunningS": legTotalSteps * stepS,
++        # The once rounded run was too short to keep every leg at or above its raw time, so it was raised
++        "isLegRoundingRelaxed": minimalSteps > roundedSteps,
      }
  
  
-@@ -160,11 +191,11 @@ def scheduleCell(cell, scheduleSettings):
+@@ -160,11 +183,11 @@ def scheduleCell(cell, scheduleSettings):
  
      settings = normalizeScheduleSettings(scheduleSettings)
      margin = settings["recoveryMargins"][stops_model.normalizePatternKey(cell.get("patternKey"))]
@@ -191,7 +193,7 @@ index ac0ac76..e712426 100644
  
  
  # Independent copy of schedule settings, safe to edit in a dialog
-@@ -185,7 +216,8 @@ def scheduleFromStorage(dataStorage, vehicleIndex):
+@@ -185,7 +208,8 @@ def scheduleFromStorage(dataStorage, vehicleIndex):
      settings = normalizeScheduleSettings(settingsData.get("scheduleSettings"))
      margin = settings["recoveryMargins"][stops_model.normalizePatternKey(
          settingsData.get("activeStopPattern"))]
@@ -203,7 +205,7 @@ index ac0ac76..e712426 100644
 -        settings["roundingMode"])
 +        settings["roundingMode"], intermediateDwellsS)
 diff --git a/translations/cz.json b/translations/cz.json
-index 5a2203d..4060378 100644
+index 5a2203d..a7ddf8f 100644
 --- a/translations/cz.json
 +++ b/translations/cz.json
 @@ -901,7 +901,7 @@
@@ -211,12 +213,12 @@ index 5a2203d..4060378 100644
    "matrixRerunTip": "Otevřít dialog matice s posledním výběrem",
    "matrixRunButton": "Spustit matici scénářů...",
 -  "matrixLegRoundingRelaxed": "Úseky nejsou celé kroky: zaokrouhlení by nezachovalo u každého úseku alespoň jeho čistou jízdní dobu.",
-+  "matrixLegRoundingRelaxed": "Některý úsek je kratší než jeho čistá jízdní doba: zaokrouhlená jízdní doba celé trasy nestačí na zaokrouhlení každého úseku nahoru.",
++  "matrixLegRoundingRelaxed": "Doba O→D je delší než zaokrouhlená doba s přirážkami, aby žádný úsek ani úsek s pobyty nebyl kratší než jeho čistá jízdní doba.",
    "matrixRowTotal": "Celkem",
    "matrixStatusTrainTooLong": "vlak je delší než trať"
  }
 diff --git a/translations/de.json b/translations/de.json
-index 8172555..fb5eb97 100644
+index 8172555..3dc3768 100644
 --- a/translations/de.json
 +++ b/translations/de.json
 @@ -901,7 +901,7 @@
@@ -224,12 +226,12 @@ index 8172555..fb5eb97 100644
    "matrixRerunTip": "Matrix-Dialog mit der letzten Auswahl öffnen",
    "matrixRunButton": "Szenariomatrix starten...",
 -  "matrixLegRoundingRelaxed": "Die Abschnitte sind keine ganzen Schritte: Die Rundung konnte nicht jeden Abschnitt mindestens auf seiner Rohfahrzeit halten.",
-+  "matrixLegRoundingRelaxed": "Ein Abschnitt ist kürzer als seine Rohfahrzeit: Die gerundete Fahrzeit des ganzen Laufs reicht nicht, um jeden Abschnitt aufzurunden.",
++  "matrixLegRoundingRelaxed": "Die Fahrzeit von Anfang bis Ende ist länger als die gerundete Zeit mit Zuschlägen, damit kein Abschnitt und keine Abschnittsfolge kürzer als ihre Rohfahrzeit ist.",
    "matrixRowTotal": "Gesamt",
    "matrixStatusTrainTooLong": "Zug länger als die Strecke"
  }
 diff --git a/translations/en.json b/translations/en.json
-index d016d5b..8ac15e4 100644
+index d016d5b..e691763 100644
 --- a/translations/en.json
 +++ b/translations/en.json
 @@ -901,7 +901,7 @@
@@ -237,7 +239,7 @@ index d016d5b..8ac15e4 100644
    "matrixRerunTip": "Open the matrix dialog with the last selection",
    "matrixRunButton": "Run scenario matrix...",
 -  "matrixLegRoundingRelaxed": "The legs are not whole steps: rounding could not keep every leg at or above its raw running time.",
-+  "matrixLegRoundingRelaxed": "A leg is shorter than its raw running time: the rounded time of the whole run cannot round every leg up.",
++  "matrixLegRoundingRelaxed": "The origin to destination time is longer than the rounded time with margins, so that no leg or stretch of legs is shorter than its raw running time.",
    "matrixRowTotal": "Total",
    "matrixStatusTrainTooLong": "train longer than the line"
  }
