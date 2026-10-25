@@ -6,6 +6,11 @@ export type VehicleClass = "RS1" | "BEMU" | "Expres" | "other";
 export type DirectionKey = "forward" | "reverse";
 export type TierKey = "TTP" | "100" | "130" | "150" | "K";
 export type TimeMetric = "raw" | "scheduled";
+export type ScenarioSource = "matrix" | "classical";
+
+// Vehicle selection: one of the baseline classes, or one vehicle by name as "name:<vehicle name>"
+export type VehicleKey = string;
+export const vehicleNamePrefix = "name:";
 export type LodLevel = 1 | 2 | 3;
 export type FileStatus = "ok" | "stale" | "missing" | "noDataset" | "invalid";
 
@@ -13,6 +18,7 @@ export const patternKeys: readonly PatternKey[] = ["Os", "Sp", "Ex"];
 export const vehicleClasses: readonly VehicleClass[] = ["RS1", "BEMU", "Expres"];
 export const tierKeys: readonly TierKey[] = ["TTP", "100", "130", "150", "K"];
 export const directionKeys: readonly DirectionKey[] = ["forward", "reverse"];
+export const scenarioSources: readonly ScenarioSource[] = ["matrix", "classical"];
 
 // Polyline in display CRS metres with the active chainage of every vertex
 export interface ChainedPolyline {
@@ -33,7 +39,7 @@ export interface LineStop {
   stopInEx: boolean;
 }
 
-// One leg between consecutive stops of a scenario exactly as stored by COYPU
+// One leg between consecutive stops of a scenario exactly as COYPU computed it
 export interface TravelLeg {
   fromStopId: string;
   toStopId: string;
@@ -45,11 +51,14 @@ export interface TravelLeg {
   dwellAtToS: number;
 }
 
-// One scenario matrix cell exactly as stored by COYPU, keyed by tier, vehicle, pattern and direction
+// One COYPU result: a scenario matrix cell, or the classical simulation of one vehicle with the tier, pattern and direction it ran
 export interface TravelScenario {
   scenarioKey: string;
+  source: ScenarioSource;
   tier: TierKey;
   vehicleClass: VehicleClass;
+  vehicleKey: VehicleKey;
+  vehicleIndex: number;
   vehicleName: string;
   pattern: PatternKey;
   direction: DirectionKey;
@@ -57,6 +66,7 @@ export interface TravelScenario {
   directionLabel: string;
   originStopId: string | null;
   destinationStopId: string | null;
+  rawTotalRunS: number | null;
   rawOriginDestS: number | null;
   scheduledOriginDestS: number | null;
   isLegRoundingRelaxed: boolean;
@@ -153,6 +163,9 @@ export interface FileReport {
   message: string;
   scenarioCount: number;
   okScenarioCount: number;
+  classicalRunCount: number;
+  classicalScenario: string;
+  isPrecise: boolean;
   generatedAt: string;
   travelTimesStatus: string;
   travelTimesEvaluatedAt: string;
@@ -172,6 +185,7 @@ export interface CompiledNetwork {
   formatVersion: number;
   crs: CrsInfo;
   bbox: Bbox;
+  countryBbox: Bbox;
   lines: NetworkLine[];
   stations: NetworkStation[];
   files: FileReport[];
@@ -181,15 +195,16 @@ export interface CompiledNetwork {
   contentHash: string;
 }
 
-// Basemap layer feature: a set of rings or paths in display CRS metres
+// Basemap layer feature: a set of rings or paths in display CRS metres, rank 1 is the most important
 export interface BasemapFeature {
   name: string;
   code: string;
+  rank: number;
   parts: number[][];
 }
 
-export type BasemapLayerKey = "border" | "regions" | "rivers" | "highways" | "municipalities";
-export const basemapLayerKeys: readonly BasemapLayerKey[] = ["border", "regions", "rivers", "highways", "municipalities"];
+export type BasemapLayerKey = "border" | "regions" | "districts" | "municipalities" | "rivers" | "highways";
+export const basemapLayerKeys: readonly BasemapLayerKey[] = ["border", "regions", "districts", "municipalities", "rivers", "highways"];
 
 // Basemap layer with geometry per level of detail, empty when the layer was never built
 export interface BasemapLayer {

@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.1.0] - 2026-10-22
+## [0.1.0] - 2026-10-25
 
 První vydání COYPU Karto, nástroje pro kartografické mapy jízdních dob na české železniční síti z projektů COYPU.
 
@@ -12,8 +12,10 @@ První vydání COYPU Karto, nástroje pro kartografické mapy jízdních dob na
 
 **Funkce**
 
-- Načítání souborů COYPU v2 (`karto/dataset.json`) ze složky `Data/CZ` s automatickým znovunačtením. Jízdní doby T_raw-th a T_sch se přebírají z COYPU, nepřepočítávají se.
-- Interaktivní mapa se třemi úrovněmi detailu, jednotným scénářem nebo scénářem podle kategorie tratí, šipkami směru, inspekční kartou a vyhledáváním. Volitelný souřadnicový systém, výchozí S-JTSK.
+- Načítání souborů COYPU v2 ze složky `Data/CZ` s automatickým znovunačtením. Trasa a stanice se berou z `karto/dataset.json`, jízdní doby nezaokrouhlené z `project.json`. Teoretické doby i doby podle jízdního řádu odpovídají přesně tomu, co ukazuje COYPU, a všude se zobrazují ve formátu COYPU **mm:ss**.
+- Zdroj jízdních dob: *Matice scénářů* nebo *Klasická simulace* (panel Statistika trati › Rozpis jízdní doby), pro celou mapu i pro jednotlivé tratě. Vybrat lze každé vozidlo z dat, i mimo třídy RS1 / BEMU / Expres.
+- Interaktivní mapa se třemi úrovněmi detailu, jednotným scénářem nebo scénářem podle kategorie tratí, šipkami směru, inspekční kartou a vyhledáváním. Mapu lze vždy oddálit na celé Česko (tlačítko **CZ**, klávesa 9). Volitelný souřadnicový systém, výchozí S-JTSK.
+- Podkladová mapa z jedné topologie ČÚZK INSPIRE: státní hranice, hranice krajů, okresů (od LOD 2) a obcí (LOD 3), každá hranice se kreslí jen jednou. Řeky a dálnice z OpenStreetMap přes Overture Maps. Každou vrstvu lze vypnout.
 - Dva pohledy:
   - *Jízdní doby*: pět barevných režimů, včetně podle elektrizace.
   - *Síťová mapa* ve stylu mapy SŽ: hlavní a vedlejší tratě, elektrizované tratě s příčnými čárkami, úzkorozchodné čárkovaně, oranžová čísla tratí, krajská města velkými písmeny.
@@ -21,8 +23,17 @@ První vydání COYPU Karto, nástroje pro kartografické mapy jízdních dob na
   - tabulka všech souborů s údaji a daty přidání a změn
   - editovatelná elektrizace a úzký rozchod (ukládá se do `Data/CZ/_karto/lineAttributes.json`)
   - filtry, řazení a export CSV
+- Karta *Jízdní doby*: matice scénářů a statistika trati jedné trati jako v COYPU a export matice scénářů do stejného CSV jako v COYPU.
 - Tisk do vektorového PDF a PNG: nadpis, automatická legenda, měřítko, severka, tiráž a detailní výřezy Praha, Ostravsko a Brno.
 - Deterministický export samostatné HTML mapy pro widget HTML v Elementoru (WordPress). Mapa nemá žádné síťové požadavky a nikam se nepřipojuje.
+
+**Změny proti sestavení z 22. 10. 2026**
+
+- Jízdní doby se zobrazují ve formátu COYPU mm:ss (minuty a celé sekundy, sekundy se odříznou). Dříve se teoretické doby zaokrouhlovaly na celé sekundy a doby podle jízdního řádu se ukazovaly v desetinách minuty.
+- Hodnoty matice scénářů se berou nezaokrouhlené z `project.json`. Dataset Karto je zaokrouhluje na desetiny sekundy a zhruba každá dvacátá hodnota se pak lišila od COYPU o sekundu. Shodu s COYPU ověřují testy proti referenci vytvořené přímo kódem COYPU.
+- Nově se čtou výsledky klasické simulace a všechna vozidla z dat, dříve se vozidla mimo tři třídy zahazovala.
+- Mapu lze oddálit na celé Česko i s jedinou tratí v datech.
+- Nová podkladová mapa bez dvojitých hranic, s okresy, obcemi, řekami a dálnicemi. Podklad se kreslí jen ve viditelném výřezu.
 
 **Bezpečnost**
 
@@ -36,7 +47,12 @@ První vydání COYPU Karto, nástroje pro kartografické mapy jízdních dob na
 
 **English summary.** First release of COYPU Karto. The Windows x64 package bundles a verified official Node.js runtime and needs no installation. The portable package needs Node.js 22.18+. Features:
 
-- interactive travel time and network maps from COYPU v2 files
+- interactive travel time and network maps from COYPU v2 files, zoomable to the whole of Czechia
+- travel times exactly as COYPU shows them (mm:ss, unrounded values from `project.json`), from the scenario matrix or the classical simulation, for every vehicle in the data
+- a *Travel times* tab with the COYPU scenario matrix, track statistics and the COYPU CSV export
+- a basemap from one ČÚZK boundary topology (state, region, district and municipality borders, each drawn once) with OSM rivers and motorways, every layer switchable
 - a lines table with editable electrification and gauge flags
 - vector PDF and PNG printing with detail insets
 - a deterministic self-contained HTML export for Elementor
+
+This build replaces the 0.1.0 build of 22 October 2026.

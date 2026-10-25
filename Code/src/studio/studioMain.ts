@@ -6,6 +6,7 @@ import type { InsetSize, InsetSpec, LegendCorner, PaperName, PrintJob } from "..
 import { defaultInsets, niceScaleDenominators } from "../core/print/printJob.ts";
 import { buildLegend } from "../core/render/legendModel.ts";
 import type { DisplayState, Scene } from "../core/render/scene.ts";
+import { defaultLayerVisibility, layersVersion } from "../core/render/styles.ts";
 import type { ColorMode } from "../core/render/styles.ts";
 import { viewBbox } from "../core/render/view.ts";
 import type { LodThresholds } from "../core/render/view.ts";
@@ -23,6 +24,7 @@ import { viewerCss } from "../viewer/viewerCss.ts";
 import { LinesTable } from "./linesTable.ts";
 import type { LinesTableContext } from "./linesTable.ts";
 import { studioCss } from "./studioCss.ts";
+import { TravelTimesView } from "./travelTimesView.ts";
 
 interface HostState {
   version: string;
@@ -45,7 +47,7 @@ interface HostState {
   contentHash: string;
 }
 
-type TabKey = "map" | "print" | "html" | "lines";
+type TabKey = "map" | "print" | "html" | "lines" | "times";
 
 // GET a JSON resource from the local host
 async function getJson<T>(url: string): Promise<T> {
@@ -92,6 +94,7 @@ class Studio {
   private readonly sidePanel = h("div");
   private readonly legendHost = h("div");
   private linesTable: LinesTable | null = null;
+  private travelTimes: TravelTimesView | null = null;
   private readonly toast = h("div", { className: "studioToast", attributes: { role: "status" } });
   private printFrame!: HTMLIFrameElement;
   private printStatus!: HTMLDivElement;
@@ -112,7 +115,7 @@ class Studio {
     document.documentElement.lang = this.translator.language;
     this.scenario = { ...defaultScenarioState, ...this.state.config.scenario };
     const configDisplay = this.state.config.display;
-    this.display = { colorMode: configDisplay.colorMode as ColorMode, layers: { ...defaultScenarioDisplayLayers(), ...configDisplay.layers }, locale: this.translator.locale, uncategorizedAs: this.state.config.network.uncategorizedAs, viewMode: configDisplay.viewMode === "network" ? "network" : "travelTimes", showTimesInNetwork: configDisplay.showTimesInNetwork === true };
+    this.display = { colorMode: configDisplay.colorMode as ColorMode, layers: { ...defaultLayerVisibility, ...configDisplay.layers }, locale: this.translator.locale, uncategorizedAs: this.state.config.network.uncategorizedAs, viewMode: configDisplay.viewMode === "network" ? "network" : "travelTimes", showTimesInNetwork: configDisplay.showTimesInNetwork === true };
     await this.loadData();
     await preloadFonts();
     this.printJob = this.defaultPrintJob();
@@ -133,14 +136,14 @@ class Studio {
 
   // Persist scenario and display choices into the untracked local configuration
   private readonly saveSettings = debounce(() => {
-    void postJson("/api/settings", { scenario: this.scenario, display: { colorMode: this.display.colorMode, layers: this.display.layers, viewMode: this.display.viewMode, showTimesInNetwork: this.display.showTimesInNetwork } }).catch(() => undefined);
+    void postJson("/api/settings", { scenario: this.scenario, display: { colorMode: this.display.colorMode, layers: this.display.layers, layersVersion, viewMode: this.display.viewMode, showTimesInNetwork: this.display.showTimesInNetwork } }).catch(() => undefined);
   }, 800);
 
   // Header, sidebar and tab panes
   private buildLayout(root: HTMLElement): void {
     const t = this.translator.t;
     const tabs = h("nav", { className: "studioTabs", attributes: { role: "tablist" } });
-    const tabTitles: Array<[TabKey, MessageKey]> = [["map", "tabMap"], ["lines", "tabLines"], ["print", "tabPrint"], ["html", "tabHtml"]];
+    const tabTitles: Array<[TabKey, MessageKey]> = [["map", "tabMap"], ["lines", "tabLines"], ["times", "tabTimes"], ["print", "tabPrint"], ["html", "tabHtml"]];
     for (const [key, title] of tabTitles) {
       const button = h("button", { className: `studioTab${key === this.activeTab ? " isActive" : ""}`, text: t(title), attributes: { type: "button", role: "tab" }, onClick: () => this.showTab(key) });
       this.tabButtons.set(key, button);
@@ -208,6 +211,10 @@ class Studio {
     for (const [tabKey, button] of this.tabButtons) button.classList.toggle("isActive", tabKey === key);
     if (key === "print") this.refreshPrintPreview();
     if (key === "html") this.refreshHtmlReport();
+    if (key === "times" && !this.travelTimes) {
+      this.travelTimes = new TravelTimesView({ translator: this.translator, network: this.network });
+      (this.panes.get("times") as HTMLDivElement).append(this.travelTimes.root);
+    }
   }
 
   // Change the display CRS and reload the projected data
@@ -496,9 +503,10 @@ class Studio {
     };
   }
 
-  // Redraw the lines table with the current state
+  // Redraw the lines table and the travel times tab with the current state
   private renderLinesTable(): void {
     this.linesTable?.update(this.linesContext());
+    this.travelTimes?.update({ translator: this.translator, network: this.network });
   }
 
   // Store line attributes on the host and reload the network so the map and legend follow immediately
@@ -521,10 +529,6 @@ class Studio {
   }
 }
 
-// Default visibility of every basemap layer
-function defaultScenarioDisplayLayers(): DisplayState["layers"] {
-  return { border: true, regions: true, rivers: true, highways: true, municipalities: false };
-}
 
 void new Studio().start(document.getElementById("studioRoot") as HTMLElement).catch((error: Error) => {
   document.body.textContent = `COYPU Karto: ${error.message}`;

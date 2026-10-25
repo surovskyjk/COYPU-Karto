@@ -54,7 +54,7 @@ node src/host/main.ts --port 47800        # pevný port místo náhodného
 ## 3. Data: `Data/CZ/*.coypu`
 
 - Karto čte soubory **COYPU formátu v2**, které obsahují položku `karto/dataset.json` (COYPU od commitu „Expres 230 preset, Os/Sp/Ex stopping patterns, scenario matrix and .coypu v2 with Karto dataset“).
-- Z archivu se čte **pouze** tato položka (přes centrální adresář ZIP), ne celý `project.json`.
+- Z archivu se čte tato položka a z `project.json` jen části s jízdními dobami: nezaokrouhlená matice scénářů a výsledky klasické simulace. `project.json` se čte proudově, takže ani velké projekty nezatěžují paměť.
 - Nové a změněné soubory se načtou automaticky (sledování složky). Neměněné soubory se berou z mezipaměti `Code/.cache/`.
 
 **Stav souboru** (karta *Tratě*):
@@ -74,14 +74,16 @@ node src/host/main.ts --port 47800        # pevný port místo náhodného
 - zastávky se staničením, obcí, počtem obyvatel a příznaky Os/Sp/Ex
 - matici scénářů: rychlostní profil × vozidlo × zastavování × směr
 
-**Jízdní doby se nepřepočítávají.** Zobrazují se hodnoty uložené v COYPU:
+**Jízdní doby jsou přesně ty, které ukazuje COYPU**, ve stejném formátu **mm:ss** (minuty a celé sekundy, sekundy se nezaokrouhlují, ale odříznou, hodiny se nepřevádějí). Karto umí oba způsoby, kterými COYPU jízdní doby ukládá:
 
-- `rawRunS` a `rawOriginDestS` jako teoretická doba T_raw-th
-- `scheduledRunS` a `scheduledOriginDestS` jako jízdní doba podle jízdního řádu T_sch, tj. přirážky a zaokrouhlení COYPU uvedené v `scheduleSettings`
+- **Matice scénářů** (COYPU *Simulace › Matice scénářů*): každá kombinace rychlostního profilu, vozidla, zastavování a směru. Karto bere nezaokrouhlené hodnoty z `project.json`, protože `karto/dataset.json` je zaokrouhluje na desetiny sekundy a v zobrazení mm:ss by se asi každá dvacátá hodnota lišila o sekundu. Bez `project.json` použije hodnoty z datasetu.
+- **Klasická simulace** (COYPU *Simulace*, panel *Statistika trati › Rozpis jízdní doby*): pro každé vozidlo celkový čas jízdy, doba Počátek → Cíl, jízdní řád O→D a mezistaniční časy. Karto je odečte z uložené křivky čas–dráha stejným postupem jako COYPU (nejbližší vzorek do 2 m, pobyty). Rychlostní profil, zastavování a směr jsou ty, se kterými byla simulace spuštěna.
 
-Na LOD 1 a LOD 2 se úseky mezi uzly pouze sčítají z uložených mezizastávkových úseků a pobytů. Celá trať používá přímo uloženou hodnotu O→D.
+Teoretická doba T_raw-th je čistá jízdní doba ze simulace. Jízdní doba podle jízdního řádu T_sch se počítá pravidly COYPU (`schedule_rules.py`, přeneseno beze změny): přirážky podle `scheduleSettings`, jedno zaokrouhlení celé jízdy a rozdělení na úseky. Shodu s COYPU hlídají jednotkové testy proti referenci, kterou vytváří přímo kód COYPU (`tools/fixture/makeCoypuReference.py`).
 
-**Vozidla** se mapují na třídy RS1 / BEMU / Expres podle `config/vehicleAliases.json`. Výchozí trojice COYPU je předvyplněna.
+Na LOD 1 a LOD 2 se úseky mezi uzly sčítají z mezizastávkových úseků a pobytů. Celá trať používá přímo hodnotu O→D.
+
+**Vozidla.** První vozidlo každé třídy RS1 / BEMU / Expres (podle `config/vehicleAliases.json`) se vybírá pod názvem třídy, takže jedna volba platí pro všechny tratě. Každé další vozidlo (jiné vozidlo nebo druhé vozidlo stejné třídy) se nabízí pod svým názvem, nic se nezahazuje.
 
 **Slučování stanic.** Stanice se stejným názvem do 300 m se sloučí do jednoho uzlu. Ruční přejmenování pro sloučení zadejte do `Data/CZ/_karto/stationOverrides.json`:
 
@@ -107,13 +109,15 @@ Na LOD 1 a LOD 2 se úseky mezi uzly pouze sčítají z uložených mezizastávk
 
 | Karta | Obsah |
 |---|---|
-| **Mapa** | Interaktivní mapa v pohledu *Jízdní doby* nebo *Síťová mapa*: posun, zoom kolečkem a gesty, klávesnice (+ − šipky 0). Najetí na stanici, úsek nebo trať zobrazí inspekční kartu. Vyhledávání trati, stanice nebo obce s přiblížením. |
+| **Mapa** | Interaktivní mapa v pohledu *Jízdní doby* nebo *Síťová mapa*: posun, zoom kolečkem a gesty, klávesnice (+ − šipky, 0 celá síť, 9 celé Česko). Tlačítko **CZ** oddálí mapu na celé Česko, i když data obsahují jedinou trať. Najetí na stanici, úsek nebo trať zobrazí inspekční kartu. Vyhledávání trati, stanice nebo obce s přiblížením. |
 | **Tratě** | Tabulka všech souborů a tratí s atributy, daty a stavem, filtry, řazením a exportem CSV. |
+| **Jízdní doby** | Všechny jízdní doby jedné trati tak, jak je ukazuje COYPU: *Matice scénářů* (profily × vozidlo · zastavování, čisté nebo jízdní řád, směr, po kliknutí na buňku úseky s délkou, čistou dobou, dobou podle JŘ a pobytem) a *Klasická simulace* (celkový čas, Počátek → Cíl, jízdní řád O→D a mezistaniční časy po vozidlech). *Exportovat matici scénářů do CSV* uloží stejné CSV jako export v COYPU. |
 | **Tisk a export** | Skladba mapového listu s živým náhledem, detailními výřezy a export PDF/PNG. |
 | **HTML pro web** | Deterministický export samostatné HTML mapy pro Elementor. |
 
 **Scénář:**
 
+- *Zdroj jízdních dob*: *Matice scénářů* (volí se vozidlo, zastavování, rychlostní profil a směr), nebo *Klasická simulace* (volí se jen vozidlo, ostatní je dáno simulací uloženou v souboru). Pro jednotlivou trať lze v kartě *Tratě* zvolit vlastní scénář včetně klasické simulace.
 - *Jednotný*: jedno vozidlo, zastavování a rychlostní profil pro všechny tratě.
 - *Podle kategorie tratí*: zvlášť pro celostátní a zvlášť pro regionální dráhy. Nezařazené tratě se berou jako regionální (`network.uncategorizedAs`).
 
@@ -122,16 +126,18 @@ Na LOD 1 a LOD 2 se úseky mezi uzly pouze sčítají z uložených mezizastávk
 - jízdní doba: *Jízdní řád (T_sch)* / *Teoretická (T_raw-th)*
 - směr: tam (rostoucí staničení) / zpět / oba
 - barvy tratí: klasická modrá / podle kategorie / podle vozidla / podle cestovní rychlosti / podle elektrizace
-- vrstvy podkladu
+- vrstvy podkladu: státní hranice, hranice krajů, okresů a obcí, řeky a dálnice, každou lze vypnout (u vrstev je uvedeno, od které úrovně detailu se kreslí)
 - souřadnicový systém: S-JTSK EPSG:5514 (výchozí), ETRS89/UTM 33N, ETRS89-LAEA, Web Mercator
 
 **Úrovně detailu podle měřítka:**
 
-| LOD | Měřítko | Obsah |
-|---|---|---|
-| LOD 1 | 1 : 1 000 000 a menší | uzly a jízdní doby mezi uzly |
-| LOD 2 | do 1 : 350 000 | zastavení Sp a úseky Sp |
-| LOD 3 | větší než 1 : 350 000 | všechny zastávky Os a mezizastávkové doby |
+| LOD | Měřítko | Obsah | Podklad |
+|---|---|---|---|
+| LOD 1 | 1 : 1 000 000 a menší | uzly a jízdní doby mezi uzly | státní hranice, hranice krajů, hlavní řeky, dálnice |
+| LOD 2 | do 1 : 350 000 | zastavení Sp a úseky Sp | navíc hranice okresů a delší řeky |
+| LOD 3 | větší než 1 : 350 000 | všechny zastávky Os a mezizastávkové doby | navíc hranice obcí a další řeky |
+
+Každá hranice se kreslí jen jednou, a to jako hranice nejvyšší úrovně: úsek státní hranice není zároveň hranicí kraje, hranice kraje není zároveň hranicí okresu nebo obce.
 
 Prahy lze změnit v `config/karto.config.json` → `lod`.
 
@@ -204,7 +210,7 @@ Soubory se ukládají do `Code/exports/`. Tu lze změnit v `exportFolder` a Git 
 
 ## 6. HTML mapa pro WordPress / Elementor
 
-1. Karta **HTML pro web** → zvolte výšku mapy, ovládání (plné / pevný scénář), podrobnou geometrii, hranice obcí a rychlostní profily.
+1. Karta **HTML pro web** → zvolte výšku mapy, ovládání (plné / pevný scénář), podrobnou geometrii, hranice obcí a rychlostní profily. Hranice obcí přidají asi 1,2 MB, proto jsou ve výchozím stavu vypnuté. Ostatní vrstvy podkladu (hranice států, krajů a okresů, řeky, dálnice) jsou součástí exportu vždy.
 2. *Vygenerovat HTML* uloží do `Code/exports/` tři soubory:
    - `<název>.elementor.html` – kód pro vložení
    - `<název>.standalone.html` – samostatná stránka (pro náhled nebo `<iframe>`)
@@ -238,22 +244,37 @@ node src/host/cli.ts export --format html --preset exports/coypuKarto.preset.jso
 
 ## 7. Podkladová mapa
 
-`assets/basemap/basemap.json` obsahuje generalizované vrstvy ve WGS84, každou ve třech úrovních detailu. Dodaná startovní verze obsahuje **státní hranici** (Natural Earth 1:10m) a **orientační hranice krajů** (Natural Earth admin-1, oříznuté státní hranicí). Řeky, dálnice a hranice obcí doplňte z oficiálních nebo otevřených dat:
+`assets/basemap/basemap.json` obsahuje generalizované vrstvy ve WGS84 (kompaktně: souřadnice v jednotkách 0,00001° s rozdílovým kódováním), každou ve třech úrovních detailu:
+
+| Vrstva | Zdroj | LOD |
+|---|---|---|
+| státní hranice | ČÚZK INSPIRE územní správní jednotky (CC BY 4.0) | 1–3 |
+| hranice krajů | totéž | 1–3 |
+| hranice okresů | totéž | 2–3 |
+| hranice obcí | totéž | 3 |
+| řeky | OpenStreetMap (ODbL) přes Overture Maps | hlavní řeky od LOD 1, řeky nad 40 km od LOD 2, nad 15 km od LOD 3 |
+| dálnice | OpenStreetMap (ODbL) přes Overture Maps | 1–3 |
+
+**Hranice bez zdvojení.** Všechny administrativní hranice vznikají z jedné topologie obcí: obce se vyčistí (`mapshaper -clean`), každé se přiřadí okres a kraj a hranice se rozdělí podle nejvyšší úrovně, kterou tvoří (`-lines`). Generalizace probíhá pro každou úroveň detailu na společných obloucích, takže státní hranice, hranice krajů, okresů i obcí se nikdy nekreslí dvakrát.
+
+**Sestavení:**
 
 ```
-npm run basemap -- --regions  <kraje.shp|geojson>  --name-field NAZEV --code-field KOD --label "ČÚZK RÚIAN (CC BY 4.0)"
-npm run basemap -- --municipalities <obce.shp>    --name-field NAZEV --code-field KOD --label "ČÚZK RÚIAN (CC BY 4.0)"
-npm run basemap -- --rivers   <vodni_toky.shp>    --filter "<výraz mapshaper>" --label "ČÚZK Data200 (CC BY 4.0)"
-npm run basemap -- --highways <silnice.shp>       --filter "<výraz mapshaper>" --label "ČÚZK Data200 (CC BY 4.0)"
+npm run basemap -- --municipalities obce.json --districts okresy.json --regions kraje.json --admin-label "ČÚZK INSPIRE územní správní jednotky (CC BY 4.0)"
+npm run basemap -- --rivers rivers.geojson --rivers-label "© přispěvatelé OpenStreetMap (ODbL), Overture Maps 2026-10-21"
+npm run basemap -- --highways motorways.geojson --highways-label "© přispěvatelé OpenStreetMap (ODbL), Overture Maps 2026-10-21"
 ```
 
-- Vstupy mohou být SHP (s `.prj`, převede se do WGS84), GeoJSON nebo TopoJSON.
-- Každá vrstva se dá doplnit samostatně. Ostatní vrstvy zůstanou zachovány.
-- **Zdroje:**
-  - kraje a obce: ČÚZK RÚIAN, export SHP
-  - vodní toky a dálnice: ČÚZK Data200
-  - alternativa pro vodní toky a dálnice: OpenStreetMap (výřez Geofabrik pro Českou republiku, vrstvy `waterways` / `roads` s filtrem např. `fclass == 'motorway'`)
-- Popisek `--label` se objeví v tiráži.
+- Hranice: GeoJSON obcí, okresů a krajů z ČÚZK INSPIRE (například z repozitáře `siwekm/czech-geojson`) nebo SHP z RÚIAN (s `.prj`). Stačí i jen kraje nebo jen okresy, nejjemnější zadaná úroveň je základem topologie.
+- Řeky a dálnice: `tools/basemap/overtureExtract.py` stáhne z veřejného vydání Overture Maps jen řádky v okolí Česka (HTTP range požadavky, bez přihlášení). Potřebuje Python s `pyarrow`, `fsspec`, `aiohttp` a `shapely`:
+
+  ```
+  python tools/basemap/overtureExtract.py --release 2026-10-21.0 --rivers rivers.geojson --motorways motorways.geojson
+  ```
+
+- Hlavní řeky (LOD 1) jsou vyjmenované v `tools/buildBasemap.ts`. Ostatní řeky se řadí podle délky souvislého toku v Česku.
+- Každá skupina vrstev (hranice, řeky, dálnice) se dá sestavit samostatně, ostatní zůstanou zachovány. Bez vstupů a s `--reset-defaults` se hranice sestaví ze startovních dat Natural Earth.
+- Popisky `--admin-label`, `--rivers-label` a `--highways-label` se objeví v tiráži.
 
 ## 8. Konfigurace
 
@@ -313,7 +334,7 @@ npm run test:e2e       # end-to-end testy (Playwright, po npm run build)
 npm run check          # typecheck + ESLint + lint komentářů + kontrola tajemství + testy
 ```
 
-- Testovací data: skutečný soubor COYPU v2 trati 092 (`tests/fixtures/kralupyNeratovice092.coypu`) vygenerovaný headless během COYPU (`tools/fixture/makeCoypuFixture.py`). Obce a počty obyvatel v něm jsou ilustrativní. Dále syntetická síť (`node tools/makeSyntheticNetwork.ts <složka> [kopie]`).
+- Testovací data: skutečný soubor COYPU v2 trati 092 (`tests/fixtures/kralupyNeratovice092.coypu`) vygenerovaný headless během COYPU (`tools/fixture/makeCoypuFixture.py`). Obce a počty obyvatel v něm jsou ilustrativní. Referenci jízdních dob tak, jak je ukazuje COYPU (`tests/fixtures/kralupyNeratovice092.reference.json`), vytváří přímo kód COYPU: `python tools/fixture/makeCoypuReference.py --coypu <COYPU> --source tests/fixtures/kralupyNeratovice092.coypu --output tests/fixtures/kralupyNeratovice092.reference.json` (stačí `numpy`). Dále syntetická síť (`node tools/makeSyntheticNetwork.ts <složka> [kopie]`).
 - Konvence:
   - camelCase pro proměnné, funkce, vlastnosti, konstanty, soubory i CSS třídy
   - komentáře jen anglicky a jednořádkové
@@ -329,7 +350,8 @@ npm run check          # typecheck + ESLint + lint komentářů + kontrola tajem
    - sestaví reprodukovatelné archivy (`node tools/packageRelease.ts --version <verze>`)
    - ověří Windows balíček na čistém Windows bez nainstalovaného Node.js
    - vytvoří vydání s archivy a `SHA256SUMS.txt`
-5. Používá jen dočasný `GITHUB_TOKEN`, žádné uložené přihlašovací údaje.
+5. Existující vydání se nepřepisuje. Nové sestavení stejné verze z aktuálního `main` vznikne jen se zaškrtnutou volbou *replace*, která původní vydání i značku smaže a vytvoří znovu.
+6. Používá jen dočasný `GITHUB_TOKEN`, žádné uložené přihlašovací údaje.
 
 Balíčky lze sestavit i lokálně stejným příkazem. Výsledek je v `release/` a stejný commit dá bajtově shodné archivy.
 
@@ -344,15 +366,16 @@ Balíčky lze sestavit i lokálně stejným příkazem. Výsledek je v `release/
 
 ## English summary
 
-COYPU Karto turns COYPU v2 projects (`karto/dataset.json` inside each `.coypu`) into cartographic travel time maps of the Czech railway network.
+COYPU Karto turns COYPU v2 projects (`karto/dataset.json` and the travel time parts of `project.json` inside each `.coypu`) into cartographic travel time maps of the Czech railway network.
 
 - **Install:** download `COYPU-Karto-<version>-win-x64.zip` from the private Releases page (bundled, checksum-verified Node.js, nothing to install) or the portable ZIP (needs Node.js 22.18+). Verify it against `SHA256SUMS.txt`, unzip, put `.coypu` files into `Data/CZ` and run `Code/Karto.cmd`. To update, extract the new archive over the same folder; your data, local settings and exports are not part of the archive and stay.
 - **Run from source:** `Code/Karto.cmd` (Node.js 22.18+). It opens the studio in a chromeless Edge window.
-- **Release:** run the *Release* workflow with a version. It tests, builds reproducible archives, smoke tests the Windows package and publishes the release using only the temporary `GITHUB_TOKEN`.
+- **Release:** run the *Release* workflow with a version. It tests, builds reproducible archives, smoke tests the Windows package and publishes the release using only the temporary `GITHUB_TOKEN`. An existing release is never overwritten unless the run sets *replace*, which rebuilds that version from the current `main`.
 - **Studio:**
   - three-tier semantic zoom
   - uniform or category-based composite scenarios
-  - stored raw (T_raw-th) or scheduled (T_sch) times, never recalculated
+  - raw (T_raw-th) or scheduled (T_sch) times exactly as COYPU shows them, in its mm:ss format, from the scenario matrix (unrounded values of `project.json`) or from the classical simulation (track statistics per vehicle); every vehicle of the data can be chosen
+  - a *Travel times* tab with the COYPU scenario matrix and track statistics of each line and the COYPU matrix CSV export
   - direction arrows
   - five track colour modes including electrification
   - a network view in the style of the SŽ timetable network map: main and secondary lines, electrified lines with ticks, dashed narrow gauge, orange line numbers and regional capitals in capitals
@@ -361,5 +384,5 @@ COYPU Karto turns COYPU v2 projects (`karto/dataset.json` inside each `.coypu`) 
   - selectable CRS (S-JTSK default)
 - **Print:** vector PDF and exact-size PNG with title, legend, graphic and numerical scale, true-north arrow, colophon and detail insets (Praha, Ostravsko, Brno by default in the network view).
 - **Web:** a deterministic, self-contained HTML snippet (Shadow DOM, embedded data and OFL fallback font, no network requests) that you paste into an Elementor HTML widget. There is no WordPress connection and no credentials are stored anywhere.
-- **Basemap:** ships with the state border and approximate regions. Rivers, motorways and municipalities are built from ČÚZK or OSM data with `npm run basemap`.
+- **Basemap:** state, region, district (LOD 2+) and municipality (LOD 3) borders from one ČÚZK INSPIRE topology, so every boundary is drawn once; main rivers and motorways from OpenStreetMap via Overture Maps; each layer can be switched off. The map zooms out to the whole of Czechia (button **CZ**, key 9) even with a single line loaded. Rebuild with `npm run basemap` and `tools/basemap/overtureExtract.py`.
 - **Tests:** `npm run check` and `npm run test:e2e`.

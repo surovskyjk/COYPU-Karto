@@ -2,9 +2,9 @@
 import type { Translator } from "../core/i18n/i18n.ts";
 import type { CompiledNetwork, NetworkLine, NetworkStation, PatternKey } from "../core/model/types.ts";
 import { patternKeys } from "../core/model/types.ts";
-import { patternShort, tierName, vehicleName } from "../core/render/legendModel.ts";
+import { patternShort, tierName } from "../core/render/legendModel.ts";
 import type { ResolvedLine } from "../core/scenarioResolver.ts";
-import { commercialSpeedKmh, formatRawSeconds, formatScheduledSeconds } from "../core/travelTimes.ts";
+import { commercialSpeedKmh, formatDuration } from "../core/travelTimes.ts";
 import type { TimedSegment } from "../core/travelTimes.ts";
 import { compareNatural } from "../core/text.ts";
 import { h } from "./dom.ts";
@@ -56,7 +56,7 @@ function stopName(line: NetworkLine, stopId: string): string {
   return line.stops.find((stop) => stop.stopId === stopId)?.stopName ?? stopId;
 }
 
-// Card describing a segment: line, section, length, both stored times and commercial speed
+// Card describing a segment: line, section, length, both COYPU times in MM:SS, commercial speed and the scenario they come from
 export function segmentCard(segment: TimedSegment, resolved: ResolvedLine | undefined, translator: Translator): HTMLElement {
   const line = resolved?.line;
   const card = h("div", { className: "kartoCard" });
@@ -64,15 +64,12 @@ export function segmentCard(segment: TimedSegment, resolved: ResolvedLine | unde
   card.append(h("div", { className: "kartoCardTitle", text: `${translator.t("hoverLine")} ${line.lineNumber}` }), h("div", { className: "kartoCardSubtitle", text: line.lineName }));
   card.append(row(translator.t("hoverSection"), `${stopName(line, segment.fromStopId)} → ${stopName(line, segment.toStopId)}`));
   card.append(row(translator.t("hoverLength"), `${translator.formatDecimal(segment.lengthKm, 1)} ${translator.t("unitKm")}`));
-  const scheduled = segment.scheduledS === null ? translator.t("hoverNoData") : `${formatScheduledSeconds(segment.scheduledS, translator.locale)} ${translator.t("unitMin")}`;
-  const raw = segment.rawS === null ? translator.t("hoverNoData") : formatRawSeconds(segment.rawS);
-  card.append(row(`${translator.t("hoverTime")} ${translator.t("metricScheduledShort")}`, scheduled));
-  card.append(row(`${translator.t("hoverTime")} ${translator.t("metricRawShort")}`, raw));
+  const timeText = (seconds: number | null) => (seconds === null ? translator.t("hoverNoData") : formatDuration(seconds));
+  card.append(row(`${translator.t("hoverTime")} ${translator.t("metricScheduledShort")}`, timeText(segment.scheduledS)));
+  card.append(row(`${translator.t("hoverTime")} ${translator.t("metricRawShort")}`, timeText(segment.rawS)));
   const speed = commercialSpeedKmh(segment, "scheduled");
   if (speed !== null) card.append(row(translator.t("hoverSpeed"), `${translator.formatInteger(speed)} ${translator.t("unitKmh")}`));
-  if (resolved) {
-    const assignment = resolved.assignment;
-    card.append(h("div", { className: "kartoCardFoot", text: `${vehicleName(assignment.vehicleClass, translator)} · ${patternShort(assignment.pattern, translator)} · ${tierName(assignment.tier, translator)}` }));
-  }
+  const sourceText = translator.t(segment.source === "classical" ? "sourceClassicalShort" : "sourceMatrixShort");
+  card.append(h("div", { className: "kartoCardFoot", text: `${segment.vehicleName} · ${patternShort(segment.pattern, translator)} · ${tierName(segment.tier, translator)} · ${sourceText}` }));
   return card;
 }

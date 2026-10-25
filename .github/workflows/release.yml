@@ -8,6 +8,11 @@ on:
         description: "Version to release without the leading v, for example 0.1.0"
         required: true
         type: string
+      replace:
+        description: "Replace an existing release and tag of this version with a build of the current main"
+        required: false
+        default: false
+        type: boolean
   push:
     tags: ["v*"]
 
@@ -183,6 +188,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       EVENT_NAME: ${{ github.event_name }}
+      REPLACE: ${{ github.event_name == 'workflow_dispatch' && inputs.replace }}
     steps:
       - name: Download the packages
         uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
@@ -192,6 +198,13 @@ jobs:
 
       - name: Create the release
         run: |
+          if [ "$REPLACE" = "true" ] && gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Replacing release v$VERSION and its tag"
+            gh release delete "v$VERSION" --cleanup-tag --yes
+          fi
+          if [ "$REPLACE" = "true" ] && gh api "repos/$GH_REPO/git/ref/tags/v$VERSION" >/dev/null 2>&1; then
+            gh api -X DELETE "repos/$GH_REPO/git/refs/tags/v$VERSION"
+          fi
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             echo "::error::Release v$VERSION already exists, nothing is overwritten"
             exit 1

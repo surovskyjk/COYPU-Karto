@@ -100,6 +100,7 @@ export class MapView {
       h("button", { text: "+", attributes: { type: "button", title: this.translator.t("zoomIn"), "aria-label": this.translator.t("zoomIn") }, onClick: () => this.zoomBy(1.6) }),
       h("button", { text: "−", attributes: { type: "button", title: this.translator.t("zoomOut"), "aria-label": this.translator.t("zoomOut") }, onClick: () => this.zoomBy(1 / 1.6) }),
       h("button", { text: "⤢", attributes: { type: "button", title: this.translator.t("zoomFit"), "aria-label": this.translator.t("zoomFit") }, onClick: () => this.fitAll() }),
+      h("button", { className: "kartoZoomCountry", text: "CZ", attributes: { type: "button", title: this.translator.t("zoomCountry"), "aria-label": this.translator.t("zoomCountry") }, onClick: () => this.fitCountry() }),
     ]);
     this.root = h("div", { className: "kartoMap", attributes: { tabindex: "0", role: "application", "aria-label": this.translator.t("appSubtitle") } }, [this.canvas, this.overlay as unknown as Node, this.emptyNotice, zoomControls, this.northArrow, this.scaleBar, this.lodBadge, this.hoverCard]);
     container.append(this.root);
@@ -162,6 +163,17 @@ export class MapView {
     if (this.network) this.zoomToBbox(this.network.bbox);
   }
 
+  // Fit the whole of Czechia into the map, whatever part of it the data covers
+  fitCountry(): void {
+    if (this.network) this.zoomToBbox(this.zoomLimitBbox(this.network));
+  }
+
+  // Union of the data and of Czechia, the widest extent the map lets the user zoom out to
+  private zoomLimitBbox(network: CompiledNetwork): Bbox {
+    const country = network.countryBbox ?? network.bbox;
+    return { minX: Math.min(network.bbox.minX, country.minX), minY: Math.min(network.bbox.minY, country.minY), maxX: Math.max(network.bbox.maxX, country.maxX), maxY: Math.max(network.bbox.maxY, country.maxY) };
+  }
+
   // Fit a world box into the map and keep it fitted on resizes until the user moves the map
   zoomToBbox(bbox: Bbox): void {
     this.autoFitBbox = bbox;
@@ -183,9 +195,10 @@ export class MapView {
     this.root.remove();
   }
 
-  // Keep the zoom within useful limits
+  // Keep the zoom within useful limits: from street detail out to the whole of Czechia with some margin
   private clampView(): void {
-    const maxMetres = this.network ? Math.max(this.network.bbox.maxX - this.network.bbox.minX, this.network.bbox.maxY - this.network.bbox.minY) * 3 / Math.max(this.view.width, 1) : 5000;
+    const limit = this.network ? this.zoomLimitBbox(this.network) : null;
+    const maxMetres = limit ? (Math.max((limit.maxX - limit.minX) / Math.max(this.view.width, 1), (limit.maxY - limit.minY) / Math.max(this.view.height, 1))) * 2 : 5000;
     this.view.metresPerUnit = Math.max(minMetresPerPixel, Math.min(this.view.metresPerUnit, Math.max(maxMetres, minMetresPerPixel * 2)));
   }
 
@@ -293,7 +306,7 @@ export class MapView {
       return;
     }
     const frame = { x0: 2, y0: 2, x1: this.view.width - 2, y1: this.view.height - 2 };
-    const furniture = [{ x0: this.view.width - 46, y0: 0, x1: this.view.width, y1: 120 }, { x0: 0, y0: this.view.height - 34, x1: 230, y1: this.view.height }];
+    const furniture = [{ x0: this.view.width - 46, y0: 0, x1: this.view.width, y1: 190 }, { x0: 0, y0: this.view.height - 34, x1: 230, y1: this.view.height }];
     this.layout = layoutLabels(scene, this.view, this.measurer, { frame, furniture, previous: this.previousPlacement, allowLeaders: false, repairPasses: 1, directionMode: this.scenario?.direction ?? "forward" });
     this.previousPlacement = new Map(this.layout.texts.map((text) => [text.key, text.candidateIndex]));
     this.overlay.innerHTML = `<style>${svgStyleRules()}</style>${markersSvg(this.layout)}${labelsSvg(this.layout)}`;
@@ -458,7 +471,7 @@ export class MapView {
         ["+", () => this.zoomBy(1.5)], ["=", () => this.zoomBy(1.5)], ["-", () => this.zoomBy(1 / 1.5)],
         ["ArrowLeft", () => { this.autoFitBbox = null; this.view.centerX -= step; this.invalidate(false); }], ["ArrowRight", () => { this.autoFitBbox = null; this.view.centerX += step; this.invalidate(false); }],
         ["ArrowUp", () => { this.autoFitBbox = null; this.view.centerY += step; this.invalidate(false); }], ["ArrowDown", () => { this.autoFitBbox = null; this.view.centerY -= step; this.invalidate(false); }],
-        ["0", () => this.fitAll()],
+        ["0", () => this.fitAll()], ["9", () => this.fitCountry()],
       ]).get(event.key);
       if (handled) {
         event.preventDefault();

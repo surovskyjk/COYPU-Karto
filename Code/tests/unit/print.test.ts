@@ -16,7 +16,7 @@ const lodThresholds = { lod1MinScaleDenominator: 1000000, lod3MaxScaleDenominato
 
 const job: PrintJob = {
   paper: "A3", orientation: "landscape", customWidthMm: 500, customHeightMm: 350, marginMm: 10, crsCode: "EPSG:5514", extent: null, scaleMode: "fit", fixedScaleDenominator: 1000000, snapToNiceScale: true, lod: 0,
-  scenario: { ...defaultScenarioState, mode: "composite" }, display: { colorMode: "category", layers: { border: true, regions: true, rivers: true, highways: true, municipalities: false }, locale: "cs-CZ", uncategorizedAs: "regional" },
+  scenario: { ...defaultScenarioState, mode: "composite" }, display: { colorMode: "category", layers: { border: true, regions: true, districts: true, municipalities: false, rivers: true, highways: true }, locale: "cs-CZ", uncategorizedAs: "regional" },
   language: "cs", title: "", subtitle: "", author: "Testovací autor", createdDate: "2026-10-20", legendCorner: "bottomLeft", pngDpi: 300,
 };
 

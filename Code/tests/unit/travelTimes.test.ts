@@ -1,7 +1,7 @@
-// Travel time tests: stored COYPU values pass through unchanged and aggregates add up to the stored totals
+// Travel time tests: COYPU values pass through unchanged, aggregates add up to the totals and times read like in COYPU
 import { describe, expect, it } from "vitest";
 import { findScenario } from "../../src/core/scenarioResolver.ts";
-import { buildSegments, formatRawSeconds, formatScheduledSeconds, formatTravelTime, isBreakStop } from "../../src/core/travelTimes.ts";
+import { buildSegments, formatDuration, formatTravelTime, isBreakStop } from "../../src/core/travelTimes.ts";
 import type { NetworkLine, NetworkStation, TravelScenario } from "../../src/core/model/types.ts";
 import { compileSources, loadFixtureSource } from "./helpers.ts";
 
@@ -73,18 +73,14 @@ describe("buildSegments", () => {
 });
 
 describe("formatting", () => {
-  it("shows raw times as m:ss and h:mm:ss", () => {
-    expect(formatRawSeconds(217.1)).toBe("3:37");
-    expect(formatRawSeconds(59.5)).toBe("1:00");
-    expect(formatRawSeconds(3661)).toBe("1:01:01");
-  });
-
-  it("shows scheduled times as minutes with the Czech decimal comma", () => {
-    expect(formatScheduledSeconds(1110, "cs-CZ")).toBe("18,5");
-    expect(formatScheduledSeconds(1080, "cs-CZ")).toBe("18");
-    expect(formatScheduledSeconds(229.3, "cs-CZ")).toBe("3,8");
-    expect(formatScheduledSeconds(1110, "en")).toBe("18.5");
-    expect(formatTravelTime(90, "scheduled", "cs-CZ")).toBe("1,5");
-    expect(formatTravelTime(90, "raw", "cs-CZ")).toBe("1:30");
+  it("shows every time as MM:SS with whole seconds cut off, exactly like COYPU", () => {
+    expect(formatDuration(217.1)).toBe("03:37");
+    expect(formatDuration(1057.5)).toBe("17:37");
+    expect(formatDuration(1110)).toBe("18:30");
+    expect(formatDuration(59.999)).toBe("00:59");
+    expect(formatDuration(60)).toBe("01:00");
+    expect(formatDuration(3661)).toBe("61:01");
+    expect(formatDuration(-5)).toBe("00:00");
+    expect(formatTravelTime(229.3)).toBe("03:49");
   });
 });

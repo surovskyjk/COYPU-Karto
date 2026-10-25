@@ -87,5 +87,23 @@ html,body{margin:0;height:100%;background:${uiTokens.panel};color:${palette.ink}
 .studioWarnings{margin:12px 0;padding:8px 10px;border-left:3px solid ${uiTokens.warning};background:#fff;font-size:12px}
 .studioToast{position:fixed;right:16px;bottom:16px;background:${palette.ink};color:#fff;padding:9px 14px;font:400 12.5px ${fontFamily};z-index:50;display:none}
 .studioToast.isVisible{display:block}
+.studioToolbarField.isWide .kartoSelect{min-width:320px}
+.studioTableScroll.isCompact{max-height:none;margin:6px 0 10px;width:fit-content;max-width:100%}
+.studioMatrix th.studioRowHead{text-align:left;font-size:12px;letter-spacing:0;text-transform:none;color:${palette.ink};border-bottom:0;border-top:1px solid ${uiTokens.panelRule};white-space:nowrap}
+.studioMatrix td{padding:2px 4px}
+.studioMatrixCell{width:100%;min-width:92px;border:1px solid transparent;background:transparent;font:400 12.5px ${fontFamily};font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;color:${palette.ink};padding:4px 8px;text-align:right;cursor:pointer}
+.studioMatrixCell:hover{background:${uiTokens.panel}}
+.studioMatrixCell.isSelected{border-color:${uiTokens.accent};background:#E7F0FA;font-weight:600}
+.studioMatrixCell:disabled{color:${uiTokens.muted};cursor:default}
+.studioMatrixCell:focus-visible{outline:2px solid ${uiTokens.accent};outline-offset:-2px}
+.studioLegs{max-width:860px}
+.studioLegs tr.isTotal td{font-weight:600;border-top:1px solid ${palette.ink}}
+.studioCellInfo{margin:8px 0 2px;font-size:12.5px;color:${uiTokens.muted}}
+.studioCards{display:grid;grid-template-columns:repeat(3,minmax(0,220px));gap:8px;margin:8px 0}
+.studioCard{background:#fff;border:1px solid ${uiTokens.panelRule};padding:8px 10px}
+.studioCardValue{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+.studioCardCaption{font-size:12px;color:${uiTokens.muted}}
+.studioCardNote{font-size:11px;color:${uiTokens.muted}}
+.studioEmpty{padding:12px 0;color:${uiTokens.muted}}
 .studioH2{font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:${uiTokens.muted};margin:4px 0 8px}
 `;

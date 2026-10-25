@@ -4,11 +4,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { deflateSync, strToU8 } from "fflate";
 import { encodeBasemap, encodeNetwork } from "../core/codec/networkCodec.ts";
-import type { BasemapLayerKey, Bbox, CompiledNetwork, PatternKey, ProjectedBasemap, TierKey, VehicleClass } from "../core/model/types.ts";
+import type { BasemapLayerKey, Bbox, CompiledNetwork, PatternKey, ProjectedBasemap, TierKey, TravelScenario, VehicleKey } from "../core/model/types.ts";
 import { basemapLayerKeys } from "../core/model/types.ts";
 import type { DisplayState } from "../core/render/scene.ts";
 import type { LodThresholds } from "../core/render/view.ts";
-import { assignmentForLine, directionsOf } from "../core/scenarioResolver.ts";
+import { resolveLines, vehicleMatches } from "../core/scenarioResolver.ts";
 import type { ScenarioState } from "../core/scenarioResolver.ts";
 import { fontFiles } from "../viewer/fontFaceCss.ts";
 import { projectedBasemap } from "./basemapService.ts";
@@ -27,7 +27,7 @@ export interface HtmlPreset {
   includeDetail: boolean;
   includeMunicipalities: boolean;
   includedTiers: TierKey[];
-  includedVehicles: VehicleClass[];
+  includedVehicles: VehicleKey[] | null;
   includedPatterns: PatternKey[];
   initialExtent: Bbox | null;
   title: string;
@@ -86,7 +86,7 @@ export function normalizePreset(rawPreset: Partial<HtmlPreset>): HtmlPreset {
     includeDetail: rawPreset.includeDetail ?? true,
     includeMunicipalities: rawPreset.includeMunicipalities ?? false,
     includedTiers: [...new Set(rawPreset.includedTiers ?? [])].sort() as TierKey[],
-    includedVehicles: [...new Set(rawPreset.includedVehicles ?? ["RS1", "BEMU", "Expres"])].sort() as VehicleClass[],
+    includedVehicles: rawPreset.includedVehicles ? ([...new Set(rawPreset.includedVehicles)].sort() as VehicleKey[]) : null,
     includedPatterns: [...new Set(rawPreset.includedPatterns ?? ["Os", "Sp", "Ex"])].sort() as PatternKey[],
     initialExtent: rawPreset.initialExtent ?? null,
     title: rawPreset.title ?? "",
@@ -97,19 +97,20 @@ export function normalizePreset(rawPreset: Partial<HtmlPreset>): HtmlPreset {
 export function filterNetworkForPreset(network: CompiledNetwork, preset: HtmlPreset): CompiledNetwork {
   const hidden = new Set(preset.scenario.hiddenLineIds);
   const uncategorizedAs = preset.display.uncategorizedAs;
+  const dropsTimes = preset.controls === "fixed" && preset.display.viewMode === "network" && !preset.display.showTimesInNetwork;
+  const fixedScenarios = new Set(resolveLines(network.lines, preset.scenario, uncategorizedAs).flatMap((entry) => Object.values(entry.scenarios)));
+  const tiers = preset.includedTiers.length > 0 ? preset.includedTiers : [...new Set([preset.scenario.uniform.tier, preset.scenario.national.tier, preset.scenario.regional.tier])];
+  const isIncludedVehicle = (scenario: TravelScenario) => !preset.includedVehicles || preset.includedVehicles.some((vehicle) => vehicleMatches(scenario, vehicle));
   const lines = network.lines
     .filter((line) => !hidden.has(line.lineId))
     .map((line) => {
-      const directions = new Set(preset.controls === "fixed" ? directionsOf(preset.scenario.direction) : ["forward", "reverse"]);
-      const fixedAssignment = assignmentForLine(preset.scenario, line, uncategorizedAs);
-      const tiers = preset.controls === "fixed" ? [fixedAssignment.tier] : preset.includedTiers.length > 0 ? preset.includedTiers : [...new Set([preset.scenario.uniform.tier, preset.scenario.national.tier, preset.scenario.regional.tier])];
-      const dropsTimes = preset.controls === "fixed" && preset.display.viewMode === "network" && !preset.display.showTimesInNetwork;
       const scenarios = dropsTimes ? [] : line.scenarios.filter((scenario) => {
-        if (scenario.status !== "ok" || !directions.has(scenario.direction) || !tiers.includes(scenario.tier)) return false;
-        if (preset.controls === "fixed") return scenario.vehicleClass === fixedAssignment.vehicleClass && scenario.pattern === fixedAssignment.pattern;
-        return preset.includedVehicles.includes(scenario.vehicleClass) && preset.includedPatterns.includes(scenario.pattern);
+        if (scenario.status !== "ok") return false;
+        if (preset.controls === "fixed") return fixedScenarios.has(scenario);
+        if (!isIncludedVehicle(scenario)) return false;
+        return scenario.source === "classical" || (tiers.includes(scenario.tier) && preset.includedPatterns.includes(scenario.pattern));
       });
-      return { ...line, scenarios, tiers: [...new Set(scenarios.map((scenario) => scenario.tier))].sort() as TierKey[] };
+      return { ...line, scenarios, tiers: [...new Set(scenarios.filter((scenario) => scenario.source === "matrix").map((scenario) => scenario.tier))].sort() as TierKey[] };
     });
   const lineIds = new Set(lines.map((line) => line.lineId));
   const stations = network.stations.filter((station) => station.lineIds.some((lineId) => lineIds.has(lineId))).map((station) => ({ ...station, lineIds: station.lineIds.filter((lineId) => lineIds.has(lineId)) }));

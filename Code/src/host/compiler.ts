@@ -116,6 +116,29 @@ function hubRankOf(draft: StationDraft, settings: NetworkSettings): number {
   return 0;
 }
 
+// Projected extent of Czechia, sampled along the edges of its longitude and latitude box because a projected box is curved
+function countryBboxOf(projector: Projector): Bbox {
+  const { minLon, minLat, maxLon, maxLat } = czechExtentLonLat;
+  const bbox = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+  for (let step = 0; step <= 8; step += 1) {
+    const lon = minLon + ((maxLon - minLon) * step) / 8;
+    const lat = minLat + ((maxLat - minLat) * step) / 8;
+    for (const [sampleLon, sampleLat] of [[lon, minLat], [lon, maxLat], [minLon, lat], [maxLon, lat]] as const) {
+      const [x, y] = projector.forward(sampleLon, sampleLat);
+      bbox.minX = Math.min(bbox.minX, x);
+      bbox.minY = Math.min(bbox.minY, y);
+      bbox.maxX = Math.max(bbox.maxX, x);
+      bbox.maxY = Math.max(bbox.maxY, y);
+    }
+  }
+  return { minX: roundMetre(bbox.minX), minY: roundMetre(bbox.minY), maxX: roundMetre(bbox.maxX), maxY: roundMetre(bbox.maxY) };
+}
+
+// Union of two boxes
+function unionBbox(left: Bbox, right: Bbox): Bbox {
+  return { minX: Math.min(left.minX, right.minX), minY: Math.min(left.minY, right.minY), maxX: Math.max(left.maxX, right.maxX), maxY: Math.max(left.maxY, right.maxY) };
+}
+
 // Union of all line vertices and station positions, or the projected extent of Czechia when empty
 function computeBbox(lines: NetworkLine[], stations: NetworkStation[], projector: Projector): Bbox {
   const bbox = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
@@ -127,13 +150,7 @@ function computeBbox(lines: NetworkLine[], stations: NetworkStation[], projector
   };
   for (const line of lines) line.geometry.lod3.xs.forEach((x, index) => extend(x, line.geometry.lod3.ys[index] as number));
   for (const station of stations) extend(station.x, station.y);
-  if (!Number.isFinite(bbox.minX)) {
-    const { minLon, minLat, maxLon, maxLat } = czechExtentLonLat;
-    for (const [lon, lat] of [[minLon, minLat], [minLon, maxLat], [maxLon, minLat], [maxLon, maxLat], [(minLon + maxLon) / 2, minLat], [(minLon + maxLon) / 2, maxLat]] as const) {
-      const [x, y] = projector.forward(lon, lat);
-      extend(x, y);
-    }
-  }
+  if (!Number.isFinite(bbox.minX)) return countryBboxOf(projector);
   return { minX: roundMetre(bbox.minX), minY: roundMetre(bbox.minY), maxX: roundMetre(bbox.maxX), maxY: roundMetre(bbox.maxY) };
 }
 
@@ -201,7 +218,7 @@ export function compileNetwork(input: CompileInput): CompiledNetwork {
       stops,
       scenarios: source.scenarios,
       scheduleSettings: source.scheduleSettings,
-      tiers: [...new Set(source.scenarios.map((scenario) => scenario.tier))].sort(),
+      tiers: [...new Set(source.scenarios.filter((scenario) => scenario.source === "matrix").map((scenario) => scenario.tier))].sort(),
       electrified: input.lineAttributes?.[lineId]?.electrified ?? false,
       narrowGauge: input.lineAttributes?.[lineId]?.narrowGauge ?? false,
     });
@@ -235,14 +252,15 @@ export function compileNetwork(input: CompileInput): CompiledNetwork {
   if (scheduleTexts.size > 1) warnings.push("lines use different COYPU timetable margins or rounding, scheduled times are not directly comparable");
 
   const bbox = computeBbox(lines, stations, projector);
+  const countryBbox = countryBboxOf(projector);
   const marginX = (bbox.maxX - bbox.minX) * 0.1 + 5000;
   const marginY = (bbox.maxY - bbox.minY) * 0.1 + 5000;
-  const crs = buildCrsInfo(projector, { minX: bbox.minX - marginX, minY: bbox.minY - marginY, maxX: bbox.maxX + marginX, maxY: bbox.maxY + marginY });
+  const crs = buildCrsInfo(projector, unionBbox({ minX: bbox.minX - marginX, minY: bbox.minY - marginY, maxX: bbox.maxX + marginX, maxY: bbox.maxY + marginY }, countryBbox));
   const dataDate = lines.reduce((latest, line) => (line.generatedAt > latest ? line.generatedAt : latest), "");
   const coypuVersions = [...new Set(lines.map((line) => line.coypuVersion))].sort(compareNatural);
   const files = [...input.reports].sort((left, right) => compareOrdinal(left.fileName, right.fileName));
 
-  const network: CompiledNetwork = { formatVersion: networkFormatVersion, crs, bbox, lines, stations, files, warnings, dataDate, coypuVersions, contentHash: "" };
+  const network: CompiledNetwork = { formatVersion: networkFormatVersion, crs, bbox, countryBbox, lines, stations, files, warnings, dataDate, coypuVersions, contentHash: "" };
   network.contentHash = createHash("sha256").update(JSON.stringify({ ...network, files: [] })).digest("hex");
   return network;
 }

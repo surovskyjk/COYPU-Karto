@@ -2,9 +2,10 @@
 import type { LabelLayout, PlacedMarker, PlacedText } from "../labels/layout.ts";
 import type { Box } from "../labels/collisionGrid.ts";
 import type { Scene } from "./scene.ts";
+import { basemapDrawing } from "./basemapDraw.ts";
 import { basemapStyleOf, fontFamily, markerStroke, numericFeatures, palette, textStyles, tickDash, tickExtraWidth } from "./styles.ts";
-import type { LayerStroke, TextStyleKey } from "./styles.ts";
-import { worldToScreen } from "./view.ts";
+import type { TextStyleKey } from "./styles.ts";
+import { screenToWorld, worldToScreen } from "./view.ts";
 import type { ViewState } from "./view.ts";
 
 // Escape text for XML content and attributes
@@ -53,26 +54,20 @@ export function svgStyleRules(scale = 1): string {
   return rules.join("");
 }
 
-// Basemap layers drawn in a fixed cartographic order with the symbology of the view mode
+// Basemap layers drawn in a fixed cartographic order with the symbology of the view mode, culled to the frame
 export function basemapSvg(scene: Scene, view: ViewState, frame: Box): string {
   const style = basemapStyleOf(scene.viewMode);
   const frameRect = (fill: string) => `<rect x="${n(frame.x0)}" y="${n(frame.y0)}" width="${n(frame.x1 - frame.x0)}" height="${n(frame.y1 - frame.y0)}" fill="${fill}"/>`;
-  const byKey = new Map(scene.basemapLayers.map((entry) => [entry.layer.key, entry]));
-  const border = byKey.get("border");
-  const parts: string[] = [frameRect(border ? style.outside : style.inside)];
-  const layerData = (key: string, isClosed: boolean) => (byKey.get(key as never)?.features ?? []).flatMap((feature) => feature.parts.map((part) => worldPartData(view, part, isClosed))).join("");
-  if (border && style.outside !== style.inside) parts.push(`<path d="${layerData("border", true)}" fill="${style.inside}" fill-rule="evenodd" stroke="none"/>`);
-  const strokePath = (data: string, stroke: LayerStroke) => {
-    if (!data) return;
-    const dash = stroke.dash.length > 0 ? ` stroke-dasharray="${stroke.dash.join(" ")}"` : "";
-    parts.push(`<path d="${data}" fill="none" stroke="${stroke.color}" stroke-width="${stroke.width}" stroke-linejoin="round" stroke-linecap="round"${dash}/>`);
-  };
-  if (border && style.borderBand) strokePath(layerData("border", true), style.borderBand);
-  strokePath(layerData("municipalities", true), style.layers.municipalities);
-  strokePath(layerData("rivers", false), style.layers.rivers);
-  strokePath(layerData("regions", true), style.layers.regions);
-  strokePath(layerData("highways", false), style.layers.highways);
-  if (border) strokePath(layerData("border", true), style.layers.border);
+  const [minX, maxY] = screenToWorld(view, frame.x0, frame.y0);
+  const [maxX, minY] = screenToWorld(view, frame.x1, frame.y1);
+  const drawing = basemapDrawing(scene, style, { minX, minY, maxX, maxY });
+  const partsData = (parts: readonly number[][], isClosed: boolean) => parts.map((part) => worldPartData(view, part, isClosed)).join("");
+  const parts: string[] = [frameRect(drawing.borderRings ? style.outside : style.inside)];
+  if (drawing.borderRings) parts.push(`<path d="${partsData(drawing.borderRings, true)}" fill="${style.inside}" fill-rule="evenodd" stroke="none"/>`);
+  for (const pass of drawing.passes) {
+    const dash = pass.stroke.dash.length > 0 ? ` stroke-dasharray="${pass.stroke.dash.join(" ")}"` : "";
+    parts.push(`<path d="${partsData(pass.parts, pass.isClosed)}" fill="none" stroke="${pass.stroke.color}" stroke-width="${pass.stroke.width}" stroke-linejoin="round" stroke-linecap="round"${dash}/>`);
+  }
   return `<g class="basemap">${parts.join("")}</g>`;
 }
 

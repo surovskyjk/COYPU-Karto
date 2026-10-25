@@ -1,7 +1,7 @@
 // Paints basemap layers and track pieces of a scene onto a Canvas 2D context in screen pixels
 import type { Scene } from "../core/render/scene.ts";
+import { basemapDrawing } from "../core/render/basemapDraw.ts";
 import { basemapStyleOf, tickDash, tickExtraWidth } from "../core/render/styles.ts";
-import type { LayerStroke } from "../core/render/styles.ts";
 import { viewBbox, worldToScreen } from "../core/render/view.ts";
 import type { ViewState } from "../core/render/view.ts";
 
@@ -24,33 +24,25 @@ export function paintScene(context: CanvasRenderingContext2D, scene: Scene, view
   context.save();
   context.lineJoin = "round";
   context.lineCap = "round";
-  const byKey = new Map(scene.basemapLayers.map((entry) => [entry.layer.key, entry]));
-  const border = byKey.get("border");
-  context.fillStyle = border ? style.outside : style.inside;
-  context.fillRect(0, 0, view.width, view.height);
-  const traceLayer = (key: "municipalities" | "rivers" | "regions" | "highways" | "border", isClosed: boolean): boolean => {
-    const entry = byKey.get(key);
-    if (!entry) return false;
+  const drawing = basemapDrawing(scene, style, box);
+  const traceParts = (parts: readonly number[][], isClosed: boolean) => {
     context.beginPath();
-    for (const feature of entry.features) for (const part of feature.parts) traceInterleaved(context, view, part, isClosed);
-    return true;
+    for (const part of parts) traceInterleaved(context, view, part, isClosed);
   };
-  const strokeCurrent = (stroke: LayerStroke) => {
-    context.strokeStyle = stroke.color;
-    context.lineWidth = stroke.width;
-    context.setLineDash([...stroke.dash]);
-    context.stroke();
-  };
-  if (border && style.outside !== style.inside && traceLayer("border", true)) {
+  context.fillStyle = drawing.borderRings ? style.outside : style.inside;
+  context.fillRect(0, 0, view.width, view.height);
+  if (drawing.borderRings) {
+    traceParts(drawing.borderRings, true);
     context.fillStyle = style.inside;
     context.fill("evenodd");
   }
-  if (border && style.borderBand && traceLayer("border", true)) strokeCurrent(style.borderBand);
-  if (traceLayer("municipalities", true)) strokeCurrent(style.layers.municipalities);
-  if (traceLayer("rivers", false)) strokeCurrent(style.layers.rivers);
-  if (traceLayer("regions", true)) strokeCurrent(style.layers.regions);
-  if (traceLayer("highways", false)) strokeCurrent(style.layers.highways);
-  if (traceLayer("border", true)) strokeCurrent(style.layers.border);
+  for (const pass of drawing.passes) {
+    traceParts(pass.parts, pass.isClosed);
+    context.strokeStyle = pass.stroke.color;
+    context.lineWidth = pass.stroke.width;
+    context.setLineDash([...pass.stroke.dash]);
+    context.stroke();
+  }
   for (const track of scene.tracks) {
     if (track.isHidden) continue;
     if (track.bbox.maxX < box.minX || track.bbox.minX > box.maxX || track.bbox.maxY < box.minY || track.bbox.minY > box.maxY) continue;

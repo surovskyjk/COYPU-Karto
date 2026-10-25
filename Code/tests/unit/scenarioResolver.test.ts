@@ -11,7 +11,7 @@ describe("resolveLines", () => {
     const resolved = resolveLines(network.lines, defaultScenarioState, "regional");
     expect(resolved).toHaveLength(network.lines.length);
     for (const entry of resolved) {
-      expect(entry.assignment).toEqual(defaultScenarioState.uniform);
+      expect(entry.assignment).toEqual({ ...defaultScenarioState.uniform, source: "matrix" });
       expect(entry.scenarios.forward?.vehicleClass).toBe("BEMU");
     }
   });
