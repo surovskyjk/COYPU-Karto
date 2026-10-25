@@ -1,5 +1,5 @@
 // Flat cartographic design tokens: paper map palette, track colour modes, symbol sizes and typography
-import type { LineCategory, VehicleClass } from "../model/types.ts";
+import type { BasemapLayerKey, LineCategory, VehicleClass } from "../model/types.ts";
 
 export type ColorMode = "classic" | "category" | "vehicle" | "efficiency" | "electrification";
 export const colorModes: readonly ColorMode[] = ["classic", "category", "vehicle", "efficiency", "electrification"];
@@ -15,7 +15,8 @@ export const palette = {
   halo: "#FBFAF6",
   stateBorder: "#3E4753",
   regionBorder: "#9AA1A9",
-  municipalityBorder: "#CDD0D3",
+  districtBorder: "#B8BDC3",
+  municipalityBorder: "#D3D5D8",
   river: "#7FA6C8",
   highway: "#C9944E",
   trackBlue: "#0B57A4",
@@ -63,6 +64,11 @@ export const vehicleColors: Record<VehicleClass, string> = {
   other: "#7A7A7A",
 };
 
+// Colour of a vehicle selection, grey for vehicles chosen by name
+export function vehicleColorOf(vehicle: string): string {
+  return vehicleColors[vehicle as VehicleClass] ?? vehicleColors.other;
+}
+
 // Commercial speed classes in km/h with their flat colours, slow pale to fast dark
 export const speedClasses: ReadonlyArray<{ upToKmh: number; color: string }> = [
   { upToKmh: 50, color: "#EED5A4" },
@@ -106,11 +112,22 @@ export interface LayerStroke {
   dash: readonly number[];
 }
 
+export type BasemapLineKey = "municipalities" | "districts" | "regions" | "rivers" | "highways" | "border";
+
+// Stroke order of the basemap: finest boundaries first, the state border last on top
+export const basemapStrokeOrder: readonly BasemapLineKey[] = ["municipalities", "districts", "regions", "rivers", "highways", "border"];
+
+// Version of the saved layer visibility, raised when layers are added so outdated saved choices fall back to the defaults
+export const layersVersion = 2;
+
+// Visibility of every basemap layer when a saved setting does not mention it
+export const defaultLayerVisibility: Record<BasemapLayerKey, boolean> = { border: true, regions: true, districts: true, municipalities: true, rivers: true, highways: true };
+
 export interface BasemapStyle {
   outside: string;
   inside: string;
   borderBand: LayerStroke | null;
-  layers: Record<"municipalities" | "rivers" | "regions" | "highways" | "border", LayerStroke>;
+  layers: Record<BasemapLineKey, LayerStroke>;
 }
 
 // Basemap symbology shared by the canvas and the SVG painter: paper map for travel times, plain white for the network view
@@ -121,9 +138,10 @@ export function basemapStyleOf(viewMode: ViewMode): BasemapStyle {
       inside: networkPalette.page,
       borderBand: { color: networkPalette.borderBand, width: 5, dash: [] },
       layers: {
-        municipalities: { color: "#ECEFF2", width: 0.4, dash: [] },
-        rivers: { color: networkPalette.river, width: 0.9, dash: [] },
+        municipalities: { color: "#EDF0F3", width: 0.4, dash: [] },
+        districts: { color: "#E3E7EC", width: 0.55, dash: [] },
         regions: { color: networkPalette.regionLine, width: 0.7, dash: [] },
+        rivers: { color: networkPalette.river, width: 0.9, dash: [] },
         highways: { color: networkPalette.highway, width: 1, dash: [] },
         border: { color: networkPalette.borderLine, width: 0.9, dash: [] },
       },
@@ -134,13 +152,25 @@ export function basemapStyleOf(viewMode: ViewMode): BasemapStyle {
     inside: palette.paper,
     borderBand: null,
     layers: {
-      municipalities: { color: palette.municipalityBorder, width: 0.45, dash: [] },
-      rivers: { color: palette.river, width: 1.1, dash: [] },
+      municipalities: { color: palette.municipalityBorder, width: 0.4, dash: [] },
+      districts: { color: palette.districtBorder, width: 0.6, dash: [] },
       regions: { color: palette.regionBorder, width: 0.8, dash: [4, 2.5] },
+      rivers: { color: palette.river, width: 1.1, dash: [] },
       highways: { color: palette.highway, width: 1.4, dash: [] },
       border: { color: palette.stateBorder, width: 1.3, dash: [] },
     },
   };
+}
+
+const basemapLodFactor: Record<number, number> = { 1: 0.85, 2: 1, 3: 1.15 };
+const riverRankFactor: Record<number, number> = { 1: 1, 2: 0.75, 3: 0.55 };
+
+// Stroke of one basemap line layer at a level of detail, rivers thinner the lower their rank
+export function basemapStroke(style: BasemapStyle, key: BasemapLineKey, lod: number, rank = 1): LayerStroke {
+  const base = style.layers[key];
+  const lodFactor = key === "rivers" || key === "highways" ? basemapLodFactor[lod] ?? 1 : 1;
+  const rankFactor = key === "rivers" ? riverRankFactor[rank] ?? riverRankFactor[3] as number : 1;
+  return { ...base, width: Math.round(base.width * lodFactor * rankFactor * 100) / 100 };
 }
 
 export type TextStyleKey = "nameHub3" | "nameHub2" | "nameSp" | "nameOs" | "namePass" | "time" | "timeLarge" | "lineNumber" | "netHub3" | "netHub2" | "netStation" | "netMinor";

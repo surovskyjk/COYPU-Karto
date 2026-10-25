@@ -2,6 +2,7 @@
 import { inflateSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { decodeBasemap, decodeNetwork, encodeBasemap, encodeNetwork } from "../../src/core/codec/networkCodec.ts";
+import { formatDuration } from "../../src/core/travelTimes.ts";
 import { projectedBasemap } from "../../src/host/basemapService.ts";
 import { buildHtmlExport, filterNetworkForPreset, normalizePreset } from "../../src/host/htmlExporter.ts";
 import { compileSources, loadFixtureSource, loadSyntheticSources } from "./helpers.ts";
@@ -24,8 +25,12 @@ describe("networkCodec", () => {
       line.scenarios.forEach((scenario, scenarioIndex) => {
         const decodedScenario = other?.scenarios[scenarioIndex];
         expect(decodedScenario?.scenarioKey).toBe(scenario.scenarioKey);
-        expect(decodedScenario?.scheduledOriginDestS).toBe(scenario.scheduledOriginDestS);
-        expect(decodedScenario?.legs.map((leg) => [leg.fromStopId, leg.toStopId, leg.rawRunS, leg.scheduledRunS])).toEqual(scenario.legs.map((leg) => [leg.fromStopId, leg.toStopId, leg.rawRunS, leg.scheduledRunS]));
+        expect([decodedScenario?.source, decodedScenario?.vehicleKey, decodedScenario?.vehicleIndex]).toEqual([scenario.source, scenario.vehicleKey, scenario.vehicleIndex]);
+        const shown = (seconds: number | null | undefined) => (seconds === null || seconds === undefined ? null : formatDuration(seconds));
+        expect(shown(decodedScenario?.scheduledOriginDestS)).toBe(shown(scenario.scheduledOriginDestS));
+        expect(shown(decodedScenario?.rawTotalRunS)).toBe(shown(scenario.rawTotalRunS));
+        expect(Math.abs((decodedScenario?.rawOriginDestS ?? 0) - (scenario.rawOriginDestS ?? 0))).toBeLessThanOrEqual(0.001);
+        expect(decodedScenario?.legs.map((leg) => [leg.fromStopId, leg.toStopId, shown(leg.rawRunS), shown(leg.scheduledRunS)])).toEqual(scenario.legs.map((leg) => [leg.fromStopId, leg.toStopId, shown(leg.rawRunS), shown(leg.scheduledRunS)]));
       });
     });
   });

@@ -6,12 +6,12 @@ import type { ResolvedLine, ScenarioState } from "../scenarioResolver.ts";
 import { foldText } from "../text.ts";
 import { buildSegments, commercialSpeedKmh, formatTravelTime, segmentSeconds } from "../travelTimes.ts";
 import type { TimedSegment } from "../travelTimes.ts";
-import { categoryColors, electrificationColors, nameStyleOf, networkPalette, networkTrackWidth, palette, speedColor, trackWidth, vehicleColors } from "./styles.ts";
+import { categoryColors, defaultLayerVisibility, electrificationColors, nameStyleOf, networkPalette, networkTrackWidth, palette, speedColor, trackWidth, vehicleColorOf } from "./styles.ts";
 import type { ColorMode, MarkerKind, TextStyleKey, ViewMode } from "./styles.ts";
 
 export interface DisplayState {
   colorMode: ColorMode;
-  layers: Record<BasemapLayerKey, boolean>;
+  layers: Partial<Record<BasemapLayerKey, boolean>>;
   locale: string;
   uncategorizedAs: LineCategory;
   viewMode?: ViewMode;
@@ -108,7 +108,7 @@ export function geometryAt(line: NetworkLine, lod: LodLevel): ChainedPolyline {
 // Base colour of a resolved line for the colour mode, before any per segment speed colouring
 function lineColor(entry: ResolvedLine, colorMode: ColorMode): string {
   if (colorMode === "category") return categoryColors[entry.effectiveCategory];
-  if (colorMode === "vehicle") return vehicleColors[entry.assignment.vehicleClass];
+  if (colorMode === "vehicle") return vehicleColorOf(entry.assignment.vehicleClass);
   if (colorMode === "efficiency") return palette.noData;
   if (colorMode === "electrification") return entry.line.electrified ? electrificationColors.electrified : electrificationColors.nonElectrified;
   return palette.trackBlue;
@@ -134,7 +134,7 @@ function markerKindOf(station: NetworkStation, lod: LodLevel, isServed: boolean,
 export function buildScene(network: CompiledNetwork, basemap: ProjectedBasemap | null, scenario: ScenarioState, display: DisplayState, lod: LodLevel): Scene {
   const lodKey = lod === 1 ? "lod1" : lod === 2 ? "lod2" : "lod3";
   const basemapLayers = (basemap?.layers ?? [])
-    .filter((layer) => display.layers[layer.key])
+    .filter((layer) => display.layers[layer.key] ?? defaultLayerVisibility[layer.key])
     .map((layer) => ({ layer, features: layer.lods[lodKey] }))
     .filter((entry) => entry.features.length > 0);
   const stationsById = new Map(network.stations.map((station) => [station.stationId, station]));
@@ -193,7 +193,7 @@ export function buildScene(network: CompiledNetwork, basemap: ProjectedBasemap |
         timeLabels.push({
           key: `${entry.line.lineId}|${direction}|${segment.fromStopId}|${segment.toStopId}`,
           segment,
-          text: formatTravelTime(seconds, scenario.metric, display.locale),
+          text: formatTravelTime(seconds),
           xs: slice.xs,
           ys: slice.ys,
           travelsForward: segment.toKm >= segment.fromKm,

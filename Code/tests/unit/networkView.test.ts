@@ -21,7 +21,7 @@ import { compileSources, loadSyntheticSources } from "./helpers.ts";
 
 const plain = compileSources(await loadSyntheticSources());
 const flagged: CompiledNetwork = { ...plain, lines: plain.lines.map((line) => ({ ...line, electrified: line.category === "national", narrowGauge: line.lineNumber === "241" })) };
-const layers = { border: true, regions: true, rivers: true, highways: true, municipalities: false };
+const layers = { border: true, regions: true, districts: true, municipalities: false, rivers: true, highways: true };
 const networkDisplay: DisplayState = { colorMode: "classic", layers, locale: "cs-CZ", uncategorizedAs: "regional", viewMode: "network", showTimesInNetwork: false };
 const translator = createTranslator("cs");
 const measurer = new EstimatedTextMeasurer();

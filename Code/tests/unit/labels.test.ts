@@ -11,7 +11,7 @@ import { defaultScenarioState } from "../../src/core/scenarioResolver.ts";
 import { compileSources, loadSyntheticSources } from "./helpers.ts";
 
 const network = compileSources(await loadSyntheticSources());
-const display = { colorMode: "classic" as const, layers: { border: true, regions: true, rivers: true, highways: true, municipalities: false }, locale: "cs-CZ", uncategorizedAs: "regional" as const };
+const display = { colorMode: "classic" as const, layers: { border: true, regions: true, districts: true, municipalities: false, rivers: true, highways: true }, locale: "cs-CZ", uncategorizedAs: "regional" as const };
 const measurer = new EstimatedTextMeasurer();
 
 // Layout of the synthetic network in a view zoomed by a factor around a world point

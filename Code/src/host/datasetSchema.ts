@@ -51,6 +51,7 @@ const scenarioSchema = z.object({
   originStopId: z.string().nullable(),
   destinationStopId: z.string().nullable(),
   status: z.string(),
+  rawTotalRunS: nullableNumber.optional(),
   rawOriginDestS: nullableNumber,
   scheduledOriginDestS: nullableNumber,
   isLegRoundingRelaxed: z.boolean().optional(),

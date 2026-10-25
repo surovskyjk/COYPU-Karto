@@ -1,8 +1,9 @@
 // Lines table of the studio: every data file with its dataset summary, file dates and the editable Karto line attributes
 import type { MessageKey, Translator } from "../core/i18n/i18n.ts";
-import type { CompiledNetwork, FileReport, FileStatus, LineAttributes, LineCategory, NetworkLine, PatternKey, VehicleClass } from "../core/model/types.ts";
-import { patternKeys, vehicleClasses } from "../core/model/types.ts";
-import { assignmentForLine } from "../core/scenarioResolver.ts";
+import type { CompiledNetwork, FileReport, FileStatus, LineAttributes, LineCategory, NetworkLine, PatternKey, ScenarioSource, VehicleKey } from "../core/model/types.ts";
+import { patternKeys } from "../core/model/types.ts";
+import { vehicleName } from "../core/render/legendModel.ts";
+import { assignmentForLine, vehicleChoices, vehicleMatches } from "../core/scenarioResolver.ts";
 import type { ScenarioState } from "../core/scenarioResolver.ts";
 import { compareNatural } from "../core/text.ts";
 import { h, selectBox } from "../viewer/dom.ts";
@@ -21,7 +22,7 @@ export interface LinesTableContext {
   onToast: (message: string) => void;
 }
 
-type SortKey = "number" | "name" | "category" | "electrified" | "narrowGauge" | "length" | "stops" | "tiers" | "scenarios" | "status" | "vehicles" | "file" | "added" | "contentChanged" | "generated" | "evaluated" | "message";
+type SortKey = "number" | "name" | "category" | "electrified" | "narrowGauge" | "length" | "stops" | "tiers" | "scenarios" | "classical" | "status" | "vehicles" | "file" | "added" | "contentChanged" | "generated" | "evaluated" | "message";
 
 interface Filters {
   text: string;
@@ -45,6 +46,7 @@ function sortValue(file: FileReport, key: SortKey): string | number {
     case "stops": return file.stopCounts.os;
     case "tiers": return file.tiers.join(",");
     case "scenarios": return file.okScenarioCount;
+    case "classical": return file.classicalRunCount;
     case "status": return file.status;
     case "vehicles": return file.vehicleNames.join(",");
     case "file": return file.fileName;
@@ -99,6 +101,14 @@ function formatSize(bytes: number, translator: Translator): string {
   return `${translator.formatInteger(Math.max(1, Math.round(bytes / 1024)))} ${translator.t("unitKb")}`;
 }
 
+// Summary of the classical simulation of a file: tier, stopping pattern, direction and vehicle count, empty without one
+export function classicalText(file: FileReport, translator: Translator): string {
+  if (!file.classicalScenario) return "";
+  const [tier, pattern, direction] = file.classicalScenario.split("|");
+  const t = translator.t;
+  return t("linesClassicalSummary", { tier: t(`tier${tier}` as MessageKey).split(" ")[0] ?? "", pattern: pattern ?? "", direction: t(direction === "reverse" ? "directionReverseShort" : "directionForwardShort"), count: file.classicalRunCount });
+}
+
 // One CSV field quoted when it contains a separator, a quote or a line break
 function csvField(value: string): string {
   return /[;"\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
@@ -109,13 +119,13 @@ export function reportsCsv(files: readonly FileReport[], translator: Translator)
   const t = translator.t;
   const decimal = (value: number | null, digits: number) => (value === null ? "" : translator.language === "cs" ? value.toFixed(digits).replace(".", ",") : value.toFixed(digits));
   const yesNo = (value: boolean, hasData: boolean) => (hasData ? t(value ? "valueYes" : "valueNo") : "");
-  const header = [t("linesColNumber"), t("linesColName"), t("linesColCategory"), t("linesColElectrified"), t("linesColNarrowGauge"), t("linesColLength"), `${t("hoverStopClass")} Os`, `${t("hoverStopClass")} Sp`, `${t("hoverStopClass")} Ex`, t("linesColTiers"), t("linesColVehicles"), t("linesColScenarios"), t("dataStatus"), t("linesColFile"), t("linesColSizeBytes"), "COYPU", t("linesColCrs"), t("linesColAdded"), t("linesColContentChanged"), t("linesColModified"), t("linesColGenerated"), t("linesColEvaluated"), t("dataMessage")];
+  const header = [t("linesColNumber"), t("linesColName"), t("linesColCategory"), t("linesColElectrified"), t("linesColNarrowGauge"), t("linesColLength"), `${t("hoverStopClass")} Os`, `${t("hoverStopClass")} Sp`, `${t("hoverStopClass")} Ex`, t("linesColTiers"), t("linesColVehicles"), t("linesColScenarios"), t("linesColClassical"), t("dataStatus"), t("linesColFile"), t("linesColSizeBytes"), "COYPU", t("linesColCrs"), t("linesColAdded"), t("linesColContentChanged"), t("linesColModified"), t("linesColGenerated"), t("linesColEvaluated"), t("dataMessage")];
   const rows = files.map((file) => {
     const hasData = file.lengthKm !== null;
     return [
       file.lineNumber, file.lineName, file.category ? t(categoryMessages[file.category]) : "", yesNo(file.electrified, hasData), yesNo(file.narrowGauge, hasData), decimal(file.lengthKm, 3),
       hasData ? String(file.stopCounts.os) : "", hasData ? String(file.stopCounts.sp) : "", hasData ? String(file.stopCounts.ex) : "", file.tiers.join(", "), file.vehicleNames.join(", "),
-      hasData ? `${file.okScenarioCount}/${file.scenarioCount}` : "", t(statusMessages[file.status]), file.fileName, String(file.fileSizeBytes), file.coypuVersion, file.sourceCrs,
+      hasData ? `${file.okScenarioCount}/${file.scenarioCount}` : "", classicalText(file, translator), t(statusMessages[file.status]), file.fileName, String(file.fileSizeBytes), file.coypuVersion, file.sourceCrs,
       file.addedAt, file.contentChangedAt, file.modifiedAt, file.generatedAt, file.travelTimesEvaluatedAt, file.message,
     ];
   });
@@ -213,19 +223,25 @@ export class LinesTable {
     return input;
   }
 
-  // Per-line scenario override select
+  // Per-line scenario override select: any vehicle with a stopping pattern from the matrix, or the classical simulation of a vehicle
   private overrideSelect(line: NetworkLine): HTMLSelectElement {
-    const t = this.context.translator.t;
+    const translator = this.context.translator;
+    const t = translator.t;
     const scenario = this.context.scenario;
+    const vehicles = vehicleChoices(this.context.network.lines);
     const options: Array<[string, string]> = [["", t("dataOverrideNone")]];
-    for (const vehicleClass of vehicleClasses) for (const pattern of patternKeys) options.push([`${vehicleClass}|${pattern}`, `${t(`vehicle${vehicleClass}` as MessageKey)} · ${pattern}`]);
+    for (const vehicle of vehicles) for (const pattern of patternKeys) options.push([JSON.stringify(["matrix", vehicle, pattern]), `${vehicleName(vehicle, translator)} · ${pattern}`]);
+    for (const vehicle of vehicles) {
+      if (line.scenarios.some((candidate) => candidate.source === "classical" && vehicleMatches(candidate, vehicle))) options.push([JSON.stringify(["classical", vehicle]), `${vehicleName(vehicle, translator)} · ${t("sourceClassicalShort")}`]);
+    }
     const current = scenario.lineOverrides[line.lineId];
-    const select = selectBox(options, current ? `${current.vehicleClass}|${current.pattern}` : "", (value) => {
+    const currentValue = !current ? "" : current.source === "classical" ? JSON.stringify(["classical", current.vehicleClass]) : JSON.stringify(["matrix", current.vehicleClass, current.pattern]);
+    const select = selectBox(options, currentValue, (value) => {
       const overrides = { ...this.context.scenario.lineOverrides };
       if (value) {
-        const [vehicleClass, pattern] = value.split("|") as [VehicleClass, PatternKey];
-        const tier = assignmentForLine({ ...this.context.scenario, lineOverrides: {} }, line, this.context.uncategorizedAs).tier;
-        overrides[line.lineId] = { vehicleClass, pattern, tier };
+        const [source, vehicleClass, pattern] = JSON.parse(value) as [ScenarioSource, VehicleKey, PatternKey | undefined];
+        const base = assignmentForLine({ ...this.context.scenario, lineOverrides: {} }, line, this.context.uncategorizedAs);
+        overrides[line.lineId] = { vehicleClass, pattern: pattern ?? base.pattern, tier: base.tier, source };
       } else {
         delete overrides[line.lineId];
       }
@@ -262,6 +278,7 @@ export class LinesTable {
       this.headerCell(t("linesColTiers"), "tiers"),
       this.headerCell(t("linesColVehicles"), "vehicles"),
       this.headerCell(t("linesColScenarios"), "scenarios", "isNumber"),
+      this.headerCell(t("linesColClassical"), "classical"),
       this.headerCell(t("dataStatus"), "status"),
       this.headerCell(t("dataOverride"), null),
       this.headerCell(t("linesColFile"), "file"),
@@ -308,7 +325,8 @@ export class LinesTable {
         h("td", { className: "isNumber", text: hasData ? `${file.stopCounts.os} / ${file.stopCounts.sp} / ${file.stopCounts.ex}` : "" }),
         h("td", { text: file.tiers.map((tier) => t(`tier${tier}` as MessageKey).split(" ")[0]).join(", ") }),
         h("td", { className: "isWrap", text: file.vehicleNames.join(", ") }),
-        h("td", { className: "isNumber", text: hasData ? `${file.okScenarioCount} / ${file.scenarioCount}` : "" }),
+        h("td", { className: "isNumber", text: hasData ? `${file.okScenarioCount} / ${file.scenarioCount}` : "", attributes: file.isPrecise ? { title: t("linesPreciseTimes") } : {} }),
+        h("td", { text: classicalText(file, translator) }),
         h("td", {}, [h("span", { className: `studioState ${stateClass}`, text: t(statusMessages[file.status]), attributes: file.travelTimesStatus ? { title: file.travelTimesStatus } : {} })]),
         overrideCell,
         fileCell,
@@ -319,7 +337,7 @@ export class LinesTable {
         h("td", { className: "isMessage", text: file.message }),
       ]));
     }
-    if (reports.length === 0) body.append(h("tr", {}, [h("td", { text: t("linesNoRows"), attributes: { colspan: "19" } })]));
+    if (reports.length === 0) body.append(h("tr", {}, [h("td", { text: t("linesNoRows"), attributes: { colspan: "20" } })]));
     this.tableHost.append(h("table", { className: "studioTable isLines" }, [head, body]));
     const totals = reportTotals(reports);
     const percent = totals.km > 0 ? (totals.electrifiedKm / totals.km) * 100 : 0;

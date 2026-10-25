@@ -1,12 +1,13 @@
 // Automatic legend content derived only from what the current scene actually draws
 import type { Translator } from "../i18n/i18n.ts";
 import type { MessageKey } from "../i18n/i18n.ts";
-import type { CompiledNetwork, LineCategory, PatternKey, TierKey, VehicleClass } from "../model/types.ts";
+import type { CompiledNetwork, LineCategory, PatternKey, TierKey, VehicleClass, VehicleKey } from "../model/types.ts";
+import { vehicleClasses, vehicleNamePrefix } from "../model/types.ts";
 import type { ScenarioAssignment, ScenarioState } from "../scenarioResolver.ts";
 import { compareNatural } from "../text.ts";
 import type { DisplayState, Scene } from "./scene.ts";
-import { categoryColors, electrificationColors, markerStrokeColor, networkPalette, networkTrackWidth, palette, speedClasses, trackWidth, vehicleColors } from "./styles.ts";
-import type { ColorMode, MarkerKind } from "./styles.ts";
+import { basemapStroke, basemapStyleOf, categoryColors, electrificationColors, markerStrokeColor, networkPalette, networkTrackWidth, palette, speedClasses, trackWidth, vehicleColorOf } from "./styles.ts";
+import type { BasemapLineKey, ColorMode, MarkerKind } from "./styles.ts";
 
 export interface LegendItem {
   kind: "track" | "marker" | "time" | "lineNumber" | "note";
@@ -18,6 +19,7 @@ export interface LegendItem {
   markerKind: MarkerKind | null;
   trackColor: string;
   sampleText: string;
+  dash: readonly number[] | null;
 }
 
 export interface LegendSection {
@@ -28,7 +30,7 @@ export interface LegendSection {
 // Translated short names of a scenario assignment
 export function assignmentNames(assignment: ScenarioAssignment, translator: Translator): { vehicle: string; pattern: string; tier: string } {
   return {
-    vehicle: translator.t(`vehicle${assignment.vehicleClass}` as MessageKey),
+    vehicle: vehicleName(assignment.vehicleClass, translator),
     pattern: translator.t(`pattern${assignment.pattern}` as MessageKey),
     tier: translator.t(`tier${assignment.tier}` as MessageKey),
   };
@@ -44,14 +46,15 @@ export function tierName(tier: TierKey, translator: Translator): string {
   return translator.t(`tier${tier}` as MessageKey);
 }
 
-// Translated vehicle class name
-export function vehicleName(vehicleClass: VehicleClass, translator: Translator): string {
-  return translator.t(`vehicle${vehicleClass}` as MessageKey);
+// Translated name of a baseline vehicle class, or the stored name of a vehicle chosen by name
+export function vehicleName(vehicle: VehicleKey, translator: Translator): string {
+  if (vehicle.startsWith(vehicleNamePrefix)) return vehicle.slice(vehicleNamePrefix.length);
+  return vehicleClasses.includes(vehicle as VehicleClass) ? translator.t(`vehicle${vehicle}` as MessageKey) : vehicle;
 }
 
 // Item constructor with neutral defaults
 function item(partial: Partial<LegendItem> & Pick<LegendItem, "kind" | "label">): LegendItem {
-  return { color: palette.ink, width: 2, isDashed: false, decoration: null, markerKind: null, trackColor: palette.trackBlue, sampleText: "", ...partial };
+  return { color: palette.ink, width: 2, isDashed: false, decoration: null, markerKind: null, trackColor: palette.trackBlue, sampleText: "", dash: null, ...partial };
 }
 
 // Track symbology section for the colour mode, listing only classes present in the scene
@@ -67,7 +70,7 @@ function trackSection(scene: Scene, colorMode: ColorMode, translator: Translator
     }
   }
   if (colorMode === "vehicle") {
-    for (const vehicleClass of scene.usedVehicleClasses as VehicleClass[]) items.push(item({ kind: "track", label: vehicleName(vehicleClass, translator), color: vehicleColors[vehicleClass], width: width("regional") }));
+    for (const vehicle of scene.usedVehicleClasses) items.push(item({ kind: "track", label: vehicleName(vehicle, translator), color: vehicleColorOf(vehicle), width: width("regional") }));
   }
   if (colorMode === "electrification") {
     const present = new Set(scene.resolved.map((entry) => entry.line.electrified));
@@ -111,18 +114,34 @@ function stationSection(scene: Scene, translator: Translator): LegendSection {
   return { title: translator.t("hoverStopClass"), items: order.filter(([kind]) => present.has(kind)).map(([kind, key]) => item({ kind: "marker", label: labelOf(kind, key), markerKind: kind, color: markerStrokeColor(kind, scene.viewMode), trackColor })) };
 }
 
+const basemapLegendOrder: ReadonlyArray<[BasemapLineKey, MessageKey]> = [["rivers", "layerRivers"], ["highways", "layerHighways"], ["border", "layerBorder"], ["regions", "layerRegions"], ["districts", "layerDistricts"], ["municipalities", "layerMunicipalities"]];
+
+// Basemap layers drawn in the scene at its level of detail
+function basemapSection(scene: Scene, translator: Translator): LegendSection {
+  const style = basemapStyleOf(scene.viewMode);
+  const present = new Set(scene.basemapLayers.map((entry) => entry.layer.key));
+  const items = basemapLegendOrder.filter(([key]) => present.has(key)).map(([key, label]) => {
+    const stroke = basemapStroke(style, key, scene.lod);
+    return item({ kind: "track", label: translator.t(label), color: stroke.color, width: Math.max(stroke.width, 0.6), dash: stroke.dash.length > 0 ? stroke.dash : null });
+  });
+  return { title: translator.t("legendBasemap"), items };
+}
+
 // Travel time and scenario rule notes
 function ruleSection(network: CompiledNetwork, scene: Scene, state: ScenarioState, translator: Translator): LegendSection {
   const items: LegendItem[] = [];
-  const sample = scene.metric === "raw" ? "3:37" : translator.formatDecimal(12.5, 1);
+  const sample = scene.metric === "raw" ? "03:37" : "12:30";
   items.push(item({ kind: "time", label: translator.t(scene.metric === "raw" ? "legendTimeRaw" : "legendTimeScheduled"), sampleText: sample }));
+  const isClassical = state.source === "classical";
+  const uniformKey: MessageKey = isClassical ? "legendScenarioUniformClassical" : "legendScenarioUniform";
   if (state.mode === "uniform") {
-    items.push(item({ kind: "note", label: translator.t("legendScenarioUniform", assignmentNames(state.uniform, translator)) }));
+    items.push(item({ kind: "note", label: translator.t(uniformKey, assignmentNames(state.uniform, translator)) }));
   } else {
-    items.push(item({ kind: "note", label: translator.t("legendScenarioNational", assignmentNames(state.national, translator)) }));
-    items.push(item({ kind: "note", label: translator.t("legendScenarioRegional", assignmentNames(state.regional, translator)) }));
+    items.push(item({ kind: "note", label: translator.t(isClassical ? "legendScenarioNationalClassical" : "legendScenarioNational", assignmentNames(state.national, translator)) }));
+    items.push(item({ kind: "note", label: translator.t(isClassical ? "legendScenarioRegionalClassical" : "legendScenarioRegional", assignmentNames(state.regional, translator)) }));
   }
-  const directionKey: MessageKey = state.direction === "forward" ? "directionForward" : state.direction === "reverse" ? "directionReverse" : "directionBoth";
+  items.push(item({ kind: "note", label: translator.t(isClassical ? "legendSourceClassical" : "legendSourceMatrix") }));
+  const directionKey: MessageKey = isClassical ? "directionFromRun" : state.direction === "forward" ? "directionForward" : state.direction === "reverse" ? "directionReverse" : "directionBoth";
   items.push(item({ kind: "note", label: translator.t("legendDirection", { direction: translator.t(directionKey) }) }));
   if (scene.metric === "scheduled") {
     const settings = [...new Set(network.lines.filter((line) => line.scheduleSettings).map((line) => JSON.stringify(line.scheduleSettings)))];
@@ -144,7 +163,7 @@ export function buildLegend(network: CompiledNetwork, scene: Scene, state: Scena
   if (scene.viewMode === "network") {
     const sections = [networkTrackSection(scene, translator), stationSection(scene, translator)];
     if (display.showTimesInNetwork) sections.push(ruleSection(network, scene, state, translator));
-    return sections.filter((section) => section.items.length > 0);
+    return [...sections, basemapSection(scene, translator)].filter((section) => section.items.length > 0);
   }
-  return [trackSection(scene, display.colorMode, translator), stationSection(scene, translator), ruleSection(network, scene, state, translator)].filter((section) => section.items.length > 0);
+  return [trackSection(scene, display.colorMode, translator), stationSection(scene, translator), ruleSection(network, scene, state, translator), basemapSection(scene, translator)].filter((section) => section.items.length > 0);
 }

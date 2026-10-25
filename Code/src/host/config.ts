@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { LineCategory } from "../core/model/types.ts";
+import { layersVersion } from "../core/render/styles.ts";
 import type { ScenarioState } from "../core/scenarioResolver.ts";
 
 export const codeRoot = fileURLToPath(new URL("../..", import.meta.url));
@@ -33,7 +34,7 @@ export interface KartoConfig {
   network: NetworkSettings;
   lod: LodSettings;
   scenario: Omit<ScenarioState, "lineOverrides" | "hiddenLineIds" | "visibleCategories">;
-  display: { colorMode: string; layers: Record<string, boolean>; viewMode: string; showTimesInNetwork: boolean };
+  display: { colorMode: string; layers: Record<string, boolean>; layersVersion?: number; viewMode: string; showTimesInNetwork: boolean };
   export: { htmlBudgetKb: number };
 }
 
@@ -59,9 +60,19 @@ function readJsonObject(filePath: string): JsonObject {
   return JSON.parse(readFileSync(filePath, "utf8")) as JsonObject;
 }
 
+// Local overrides with layer choices saved before the current layer set dropped, so new layers start with their defaults
+function currentLocalOverrides(): JsonObject {
+  const local = readJsonObject(localConfigPath);
+  const display = local["display"] as JsonObject | undefined;
+  if (!display || display["layersVersion"] === layersVersion) return local;
+  const current = { ...display };
+  delete current["layers"];
+  return { ...local, display: current };
+}
+
 // Effective configuration of this installation, the export folder can be redirected by KARTO_EXPORT_FOLDER
 export function loadConfig(): KartoConfig {
-  const config = deepMerge(readJsonObject(defaultConfigPath), readJsonObject(localConfigPath)) as unknown as KartoConfig;
+  const config = deepMerge(readJsonObject(defaultConfigPath), currentLocalOverrides()) as unknown as KartoConfig;
   const exportOverride = process.env["KARTO_EXPORT_FOLDER"];
   return exportOverride ? { ...config, exportFolder: exportOverride } : config;
 }

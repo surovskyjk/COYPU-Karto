@@ -20,7 +20,7 @@ function printJob(): Record<string, unknown> {
   return {
     paper: "A3", orientation: "landscape", customWidthMm: 500, customHeightMm: 350, marginMm: 10, crsCode: "EPSG:5514", extent: null, scaleMode: "fit", fixedScaleDenominator: 1000000, snapToNiceScale: true, lod: 0,
     scenario: { mode: "composite", uniform: { vehicleClass: "BEMU", pattern: "Os", tier: "150" }, national: { vehicleClass: "Expres", pattern: "Sp", tier: "150" }, regional: { vehicleClass: "RS1", pattern: "Os", tier: "150" }, direction: "forward", metric: "scheduled", lineOverrides: {}, hiddenLineIds: [], visibleCategories: ["national", "regional", "unspecified"] },
-    display: { colorMode: "category", layers: { border: true, regions: true, rivers: true, highways: true, municipalities: false }, locale: "cs-CZ", uncategorizedAs: "regional" },
+    display: { colorMode: "category", layers: { border: true, regions: true, districts: true, municipalities: false, rivers: true, highways: true }, locale: "cs-CZ", uncategorizedAs: "regional" },
     language: "cs", title: "", subtitle: "", author: "Test", createdDate: "2026-10-20", legendCorner: "bottomLeft", pngDpi: 150,
   };
 }

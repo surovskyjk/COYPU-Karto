@@ -1,5 +1,27 @@
 # Changelog
 
+## [Unreleased]
+
+**Jízdní doby přesně podle COYPU**
+
+- Všechny jízdní doby v mapě, inspekční kartě, legendě, tisku i HTML se zobrazují ve formátu COYPU **mm:ss** (minuty a celé sekundy, sekundy se odříznou). Dříve se teoretické doby zaokrouhlovaly na celé sekundy (m:ss) a doby podle jízdního řádu se ukazovaly v desetinách minuty.
+- Hodnoty matice scénářů se berou nezaokrouhlené z `project.json`, dataset Karto je zaokrouhluje na desetiny sekundy a zhruba každá dvacátá hodnota se pak lišila od COYPU o sekundu.
+- Nově se čtou i výsledky **klasické simulace** (panel Statistika trati › Rozpis jízdní doby): celkový čas jízdy, Počátek → Cíl, jízdní řád O→D a mezistaniční časy každého vozidla.
+- Zdroj jízdních dob v mapě: *Matice scénářů* nebo *Klasická simulace*, také pro jednotlivé tratě v kartě *Tratě*.
+- Vybrat lze každé vozidlo z dat, i to, které nepatří do tříd RS1 / BEMU / Expres, nebo druhé vozidlo stejné třídy. Dříve se taková vozidla zahazovala.
+- Nová karta **Jízdní doby**: matice scénářů a statistika trati jedné trati jako v COYPU a export matice scénářů do stejného CSV jako v COYPU.
+- Shodu s COYPU ověřují testy proti referenci vytvořené přímo kódem COYPU (`tools/fixture/makeCoypuReference.py`).
+
+**Mapa**
+
+- Mapu lze oddálit na celé Česko i tehdy, když data obsahují jedinou trať (tlačítko **CZ**, klávesa 9). Úroveň detailu se mění podle měřítka.
+- Nová podkladová mapa z jedné topologie ČÚZK INSPIRE: státní hranice, hranice krajů, **okresů** (od LOD 2) a **obcí** (LOD 3). Každá hranice se kreslí jen jednou, dvojité čáry podél státní hranice zmizely.
+- **Řeky** (hlavní od LOD 1, další od LOD 2 a 3) a **dálnice** z OpenStreetMap přes Overture Maps.
+- Každou vrstvu podkladu lze vypnout. U vrstev je uvedeno, od které úrovně detailu se kreslí, a legenda ukazuje viditelné vrstvy.
+- Podklad se kreslí jen ve viditelném výřezu, takže hranice obcí nezpomalují posun mapy.
+
+**English summary.** Travel times now read exactly as in COYPU: mm:ss everywhere, unrounded scenario matrix values from `project.json`, the classical simulation results, every vehicle of the data, a matrix/classical source switch and a *Travel times* tab with the COYPU matrix, track statistics and CSV export. The map zooms out to the whole of Czechia with any data, and the basemap is rebuilt from one ČÚZK boundary topology (state, region, district and municipality borders, each drawn once) with OSM rivers and motorways, every layer switchable.
+
 ## [0.1.0] - 2026-10-22
 
 První vydání COYPU Karto, nástroje pro kartografické mapy jízdních dob na české železniční síti z projektů COYPU.

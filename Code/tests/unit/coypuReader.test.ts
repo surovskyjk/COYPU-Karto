@@ -26,7 +26,9 @@ describe("readCoypuArchive", () => {
     expect(result.dataset.line.lineNumber).toBe("092");
     expect(result.dataset.stops).toHaveLength(6);
     expect(result.dataset.travelTimes.scenarios.length).toBeGreaterThan(0);
-    expect(result.changeKey).toMatch(/^[0-9a-f]{8}-\d+$/);
+    expect(result.changeKey).toMatch(/^[0-9a-f]{8}-\d+\+[0-9a-f]{8}-\d+$/);
+    expect(result.project?.matrixCells).toHaveLength(result.dataset.travelTimes.scenarios.length);
+    expect(result.project?.runs.map((run) => run.vehicleIndex)).toEqual([0, 1]);
   });
 
   it("reports a format v1 archive as having no dataset", async () => {

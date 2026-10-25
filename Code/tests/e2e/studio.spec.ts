@@ -54,7 +54,7 @@ test("searches a line number and zooms to it", async ({ page }) => {
   await expect(page.locator(".kartoOverlay text", { hasText: "Chlumín" })).toHaveCount(1, { timeout: 10000 });
 });
 
-test("switches to theoretical times shown as m:ss and to the composite view", async ({ page }) => {
+test("switches to theoretical times shown as mm:ss and to the composite view", async ({ page }) => {
   await openStudio(page);
   await page.click("text=Teoretická (T_raw-th)");
   await expect(page.locator(".kartoOverlay text").filter({ hasText: /^\d+:\d{2}$/ }).first()).toBeVisible({ timeout: 10000 });

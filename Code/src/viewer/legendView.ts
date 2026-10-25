@@ -7,7 +7,7 @@ import { h } from "./dom.ts";
 // Inline SVG sample of one legend item
 export function legendSymbolSvg(item: LegendItem): string {
   if (item.kind === "track") {
-    const dash = item.isDashed ? ` stroke-dasharray="${(item.width * 2.2).toFixed(1)} ${(item.width * 1.6).toFixed(1)}"` : "";
+    const dash = item.dash ? ` stroke-dasharray="${item.dash.join(" ")}"` : item.isDashed ? ` stroke-dasharray="${(item.width * 2.2).toFixed(1)} ${(item.width * 1.6).toFixed(1)}"` : "";
     const ticks = item.decoration === "ticks" ? `<path d="M3 7L31 7" stroke="${item.color}" stroke-width="${(item.width + tickExtraWidth).toFixed(1)}" stroke-dasharray="${tickDash.join(" ")}"/>` : "";
     return `<svg width="34" height="14" viewBox="0 0 34 14"><path d="M2 7L32 7" stroke="${item.color}" stroke-width="${item.width.toFixed(1)}" stroke-linecap="round"${dash}/>${ticks}</svg>`;
   }

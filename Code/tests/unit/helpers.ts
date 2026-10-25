@@ -14,6 +14,7 @@ import { writeSyntheticNetwork } from "../../tools/makeSyntheticNetwork.ts";
 
 export const codeFolder = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 export const fixturePath = join(codeFolder, "tests/fixtures/kralupyNeratovice092.coypu");
+export const referencePath = join(codeFolder, "tests/fixtures/kralupyNeratovice092.reference.json");
 
 export const testSettings: NetworkSettings = {
   stationMergeDistanceM: 300,
@@ -27,7 +28,7 @@ export const testSettings: NetworkSettings = {
 export async function loadFixtureSource(): Promise<LineSource> {
   const result = await readCoypuArchive(fixturePath);
   if (result.kind !== "ok") throw new Error(`fixture unreadable: ${result.kind}`);
-  return buildLineSource("kralupyNeratovice092.coypu", result.dataset, loadVehicleAliases());
+  return buildLineSource("kralupyNeratovice092.coypu", result.dataset, loadVehicleAliases(), result.project, result.projectError);
 }
 
 // Line sources of the synthetic network written into a fresh temporary folder
@@ -37,7 +38,7 @@ export async function loadSyntheticSources(): Promise<LineSource[]> {
   for (const filePath of writeSyntheticNetwork(folder)) {
     const result = await readCoypuArchive(filePath);
     if (result.kind !== "ok") throw new Error(`synthetic file unreadable: ${filePath}`);
-    sources.push(buildLineSource(filePath.slice(folder.length + 1), result.dataset, loadVehicleAliases()));
+    sources.push(buildLineSource(filePath.slice(folder.length + 1), result.dataset, loadVehicleAliases(), result.project, result.projectError));
   }
   return sources;
 }

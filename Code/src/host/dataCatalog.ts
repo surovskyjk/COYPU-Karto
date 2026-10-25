@@ -16,7 +16,7 @@ import { kartoFolderName, lineAttributesFileName, readLineAttributes, updateLine
 import { buildLineSource } from "./lineSource.ts";
 import type { LineSource } from "./lineSource.ts";
 
-const cacheVersion = 2;
+const cacheVersion = 3;
 const overridesFolderName = kartoFolderName;
 const selfWriteWindowMs = 2000;
 
@@ -40,7 +40,7 @@ export interface ScanResult {
 function emptyReport(fileName: string): FileReport {
   return {
     fileName, lineId: lineIdOf(fileName), status: "invalid", lineNumber: "", lineName: "", category: "", lengthKm: null, stopCounts: { os: 0, sp: 0, ex: 0 }, tiers: [], vehicleNames: [],
-    message: "", scenarioCount: 0, okScenarioCount: 0, generatedAt: "", travelTimesStatus: "", travelTimesEvaluatedAt: "", coypuVersion: "", projectTitle: "", sourceCrs: "",
+    message: "", scenarioCount: 0, okScenarioCount: 0, classicalRunCount: 0, classicalScenario: "", isPrecise: false, generatedAt: "", travelTimesStatus: "", travelTimesEvaluatedAt: "", coypuVersion: "", projectTitle: "", sourceCrs: "",
     fileSizeBytes: 0, modifiedAt: "", addedAt: "", contentChangedAt: "", electrified: false, narrowGauge: false,
   };
 }
@@ -55,11 +55,14 @@ function sourceReport(fileName: string, source: LineSource): FileReport {
     category: source.category,
     lengthKm: Math.round(source.lengthKm * 1000) / 1000,
     stopCounts: { os: source.stops.filter((stop) => stop.stopInOs).length, sp: source.stops.filter((stop) => stop.stopInSp).length, ex: source.stops.filter((stop) => stop.stopInEx).length },
-    tiers: [...new Set(source.scenarios.map((scenario) => scenario.tier))].sort(),
+    tiers: [...new Set(source.scenarios.filter((scenario) => scenario.source === "matrix").map((scenario) => scenario.tier))].sort(),
     vehicleNames: source.vehicleNames,
     message: source.warnings.join("; "),
-    scenarioCount: source.scenarios.length,
-    okScenarioCount: source.scenarios.filter((scenario) => scenario.status === "ok").length,
+    scenarioCount: source.scenarios.filter((scenario) => scenario.source === "matrix").length,
+    okScenarioCount: source.scenarios.filter((scenario) => scenario.source === "matrix" && scenario.status === "ok").length,
+    classicalRunCount: source.classical?.runCount ?? 0,
+    classicalScenario: source.classical ? `${source.classical.tier}|${source.classical.pattern}|${source.classical.direction}` : "",
+    isPrecise: source.isPrecise,
     generatedAt: source.generatedAt,
     travelTimesStatus: source.travelTimesStatus,
     travelTimesEvaluatedAt: source.travelTimesEvaluatedAt,
@@ -146,7 +149,7 @@ export class DataCatalog {
     const result = await readCoypuArchive(filePath);
     let entry: CachedEntry;
     if (result.kind === "ok") {
-      const source = buildLineSource(fileName, result.dataset, aliases);
+      const source = buildLineSource(fileName, result.dataset, aliases, result.project, result.projectError);
       entry = { cacheVersion, changeKey: result.changeKey, source, report: sourceReport(fileName, source) };
     } else {
       entry = { cacheVersion, changeKey: result.changeKey, source: null, report: { ...emptyReport(fileName), status: result.kind, message: result.message } };

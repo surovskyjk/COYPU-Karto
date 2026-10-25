@@ -1,5 +1,5 @@
-// Travel time segments per level of detail built only from the raw and scheduled values stored by COYPU
-import type { DirectionKey, LineStop, LodLevel, NetworkLine, NetworkStation, TimeMetric, TravelScenario } from "./model/types.ts";
+// Travel time segments per level of detail built only from the raw and scheduled values computed by COYPU, and their COYPU display format
+import type { DirectionKey, LineStop, LodLevel, NetworkLine, NetworkStation, PatternKey, ScenarioSource, TierKey, TimeMetric, TravelScenario } from "./model/types.ts";
 
 export interface TimedSegment {
   lineId: string;
@@ -16,6 +16,10 @@ export interface TimedSegment {
   legCount: number;
   isWholeScenario: boolean;
   isRelaxed: boolean;
+  source: ScenarioSource;
+  tier: TierKey;
+  pattern: PatternKey;
+  vehicleName: string;
 }
 
 // True when a stop splits travel time segments at the given level of detail
@@ -77,6 +81,10 @@ export function buildSegments(line: NetworkLine, scenario: TravelScenario, lod: 
       legCount: index - startIndex + 1,
       isWholeScenario,
       isRelaxed: scenario.isLegRoundingRelaxed && !isWholeScenario,
+      source: scenario.source,
+      tier: scenario.tier,
+      pattern: scenario.pattern,
+      vehicleName: scenario.vehicleName,
     });
     startIndex = index + 1;
     rawS = 0;
@@ -91,30 +99,17 @@ export function segmentSeconds(segment: TimedSegment, metric: TimeMetric): numbe
   return metric === "raw" ? segment.rawS : segment.scheduledS;
 }
 
-// Raw simulated seconds as m:ss, or h:mm:ss from one hour, rounded to the whole second for display only
-export function formatRawSeconds(seconds: number): string {
-  const total = Math.round(seconds);
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const secondsPart = String(total % 60).padStart(2, "0");
-  return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${secondsPart}` : `${minutes}:${secondsPart}`;
+// Duration exactly as COYPU shows it (batch_metrics.formatDuration): minutes padded to two digits, seconds cut off, no hours
+export function formatDuration(seconds: number): string {
+  const value = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
+  const secondsPart = value % 60;
+  const minutes = Math.round((value - secondsPart) / 60);
+  return `${String(minutes).padStart(2, "0")}:${String(Math.trunc(secondsPart)).padStart(2, "0")}`;
 }
 
-const minuteFormatters = new Map<string, Intl.NumberFormat>();
-
-// Scheduled seconds as minutes with at most one decimal in the locale number format
-export function formatScheduledSeconds(seconds: number, locale: string): string {
-  let formatter = minuteFormatters.get(locale);
-  if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, { maximumFractionDigits: 1, minimumFractionDigits: 0, useGrouping: false });
-    minuteFormatters.set(locale, formatter);
-  }
-  return formatter.format(seconds / 60);
-}
-
-// Display text of a stored time for the metric
-export function formatTravelTime(seconds: number, metric: TimeMetric, locale: string): string {
-  return metric === "raw" ? formatRawSeconds(seconds) : formatScheduledSeconds(seconds, locale);
+// Display text of a stored time, the same MM:SS format for theoretical and timetable times like COYPU
+export function formatTravelTime(seconds: number): string {
+  return formatDuration(seconds);
 }
 
 // Commercial speed in km/h of a segment for the displayed metric, null without a stored time

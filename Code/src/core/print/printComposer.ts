@@ -86,9 +86,13 @@ export function autoSubtitle(job: PrintJob, translator: Translator, dataDate = "
     return translator.t("printSubtitleNetwork", { date });
   }
   const metric = translator.t(job.scenario.metric === "raw" ? "metricRaw" : "metricScheduled");
-  if (job.scenario.mode === "uniform") return translator.t("printSubtitleUniform", { ...assignmentNames(job.scenario.uniform, translator), metric });
   const national = assignmentNames(job.scenario.national, translator);
   const regional = assignmentNames(job.scenario.regional, translator);
+  if (job.scenario.source === "classical") {
+    if (job.scenario.mode === "uniform") return translator.t("printSubtitleClassical", { vehicle: assignmentNames(job.scenario.uniform, translator).vehicle, metric });
+    return translator.t("printSubtitleCompositeClassical", { nationalVehicle: national.vehicle, regionalVehicle: regional.vehicle, metric });
+  }
+  if (job.scenario.mode === "uniform") return translator.t("printSubtitleUniform", { ...assignmentNames(job.scenario.uniform, translator), metric });
   return translator.t("printSubtitleComposite", { nationalVehicle: national.vehicle, nationalPattern: translator.t(`patternShort${job.scenario.national.pattern}` as MessageKey), regionalVehicle: regional.vehicle, regionalPattern: translator.t(`patternShort${job.scenario.regional.pattern}` as MessageKey), metric });
 }
 
@@ -114,7 +118,7 @@ function legendBlock(sections: readonly LegendSection[], translator: Translator,
       }
       const centerY = cursorY + 6;
       if (item.kind === "track") {
-        const dash = item.isDashed ? ` stroke-dasharray="${n(item.width * 2.2)} ${n(item.width * 1.6)}"` : "";
+        const dash = item.dash ? ` stroke-dasharray="${item.dash.join(" ")}"` : item.isDashed ? ` stroke-dasharray="${n(item.width * 2.2)} ${n(item.width * 1.6)}"` : "";
         const sample = `M${n(padding + 2)} ${n(centerY)}L${n(padding + symbolWidth - 8)} ${n(centerY)}`;
         rows.push(`<path d="${sample}" stroke="${item.color}" stroke-width="${n(item.width)}" stroke-linecap="round"${dash}/>`);
         if (item.decoration === "ticks") rows.push(`<path d="M${n(padding + 3)} ${n(centerY)}L${n(padding + symbolWidth - 9)} ${n(centerY)}" stroke="${item.color}" stroke-width="${n(item.width + tickExtraWidth)}" stroke-dasharray="${tickDash.join(" ")}"/>`);

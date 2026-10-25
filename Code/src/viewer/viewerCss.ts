@@ -21,10 +21,11 @@ export const viewerCss = `
 .kartoOverlay.isMoving{opacity:.55}
 .kartoZoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;border:1px solid ${uiTokens.controlRule};background:${uiTokens.control}}
 .kartoZoom button{width:30px;height:30px;border:0;border-bottom:1px solid ${uiTokens.panelRule};background:${uiTokens.control};color:${palette.ink};font:600 17px/1 ${fontFamily};cursor:pointer;padding:0}
-.kartoZoom button:last-child{border-bottom:0;font-size:15px}
+.kartoZoom button:last-child{border-bottom:0}
+.kartoZoom .kartoZoomCountry{font-size:11px;letter-spacing:.02em}
 .kartoZoom button:hover{background:${uiTokens.panel}}
 .kartoZoom button:focus-visible{outline:2px solid ${uiTokens.accent};outline-offset:-2px}
-.kartoNorth{position:absolute;right:12px;top:118px;width:26px;height:34px;pointer-events:none}
+.kartoNorth{position:absolute;right:12px;top:150px;width:26px;height:34px;pointer-events:none}
 .kartoNorthText{font:600 9px ${fontFamily};fill:${palette.ink}}
 .kartoScaleBar{position:absolute;left:10px;bottom:10px;padding:4px 7px 3px;background:rgba(251,250,246,.92);border:1px solid ${uiTokens.panelRule};font:400 11px/1.2 ${fontFamily};font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;color:${palette.ink};pointer-events:none}
 .kartoScaleLine{height:5px;border:1.5px solid ${palette.ink};border-top:0;margin-bottom:3px}
@@ -56,6 +57,7 @@ export const viewerCss = `
 .kartoCheck{display:flex;align-items:center;gap:7px;margin:3px 0;cursor:pointer;font-size:12.5px}
 .kartoCheck input{accent-color:${uiTokens.accent};width:14px;height:14px;margin:0}
 .kartoCheck.isDisabled{color:${uiTokens.muted};cursor:default}
+.kartoCheckHint{margin-left:auto;font-size:10.5px;color:${uiTokens.muted}}
 .kartoHint{font-size:10.5px;color:${uiTokens.muted}}
 .kartoGroup{border-left:3px solid ${uiTokens.accent};padding-left:8px;margin:6px 0 10px}
 .kartoGroupTitle{font-weight:600;font-size:12px;margin-bottom:5px}
