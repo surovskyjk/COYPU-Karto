@@ -3,8 +3,8 @@ import type { KartoDataset } from "./datasetSchema.ts";
 import type { DirectionKey, FileStatus, LineCategory, PatternKey, ScheduleSettings, TierKey, TravelLeg, TravelScenario, VehicleClass, VehicleKey } from "../core/model/types.ts";
 import { patternKeys, tierKeys, vehicleNamePrefix } from "../core/model/types.ts";
 import { foldText } from "../core/text.ts";
-import { computeTravelTimeSectionDetails, normalizePatternKey, normalizeScheduleSettings, orderStopsForRun, runDirectionSign, scheduleLegs } from "./coypuRules.ts";
-import type { RunStop } from "./coypuRules.ts";
+import { computeTravelTimeSectionDetails, legMaxSpeedKmh, normalizePatternKey, normalizeScheduleSettings, orderStopsForRun, runDirectionSign, scheduleLegs } from "./coypuRules.ts";
+import type { RunStop, ScheduledTimes } from "./coypuRules.ts";
 import type { MatrixCell, ProjectExtract, ProjectVehicle, StopRow } from "./coypuProject.ts";
 
 export interface SourceStop {
@@ -118,7 +118,12 @@ function stopCaption(stop: RunStop): string {
   return stop.name.trim() || stop.stationKm.toFixed(3);
 }
 
-// Matrix scenario of one dataset scenario, with the unrounded legs of the project when they belong to the same cell
+// Scheduled leg, scheduled dwell at its end stop and highest speed of every leg, the destination of the run has no dwell
+function scheduledLegs(legs: ReadonlyArray<Omit<TravelLeg, "scheduledRunS" | "scheduledDwellAtToS">>, scheduled: ScheduledTimes | null): TravelLeg[] {
+  return legs.map((leg, index) => ({ ...leg, scheduledRunS: scheduled?.scheduledLegsS[index] ?? null, scheduledDwellAtToS: index < legs.length - 1 ? scheduled?.scheduledDwellsS[index] ?? null : null }));
+}
+
+// Matrix scenario of one dataset scenario: the unrounded legs of the project when they belong to the same cell, scheduled with the COYPU rules
 function matrixScenario(scenario: KartoDataset["travelTimes"]["scenarios"][number], cell: MatrixCell | undefined, scheduleSettings: unknown, vehicle: { vehicleClass: VehicleClass; vehicleKey: VehicleKey; vehicleName: string }): TravelScenario | null {
   const tier = scenario.profileKey as TierKey;
   const pattern = scenario.patternKey as PatternKey;
@@ -132,22 +137,31 @@ function matrixScenario(scenario: KartoDataset["travelTimes"]["scenarios"][numbe
   let rawTotalRunS = scenario.rawTotalRunS ?? null;
   if (isPrecise) {
     const scheduled = cell.status === "ok" ? scheduleLegs(cell.sections, cell.patternKey, scheduleSettings) : null;
-    legs = cell.sections.map((section, index) => ({ ...section, scheduledRunS: scheduled?.scheduledLegsS[index] ?? null }));
+    legs = scheduledLegs(cell.sections, scheduled);
     rawOriginDestS = cell.rawOriginDestS;
     scheduledOriginDestS = scheduled?.scheduledOriginDestS ?? null;
     isLegRoundingRelaxed = scheduled?.isLegRoundingRelaxed ?? false;
     rawTotalRunS = cell.rawTotalRunS;
   } else {
-    legs = scenario.sections.map((section) => ({
+    const stored = scenario.sections.map((section) => ({
       fromStopId: section.fromStopId,
       toStopId: section.toStopId,
       fromStationingKm: section.fromStationingKm ?? 0,
       toStationingKm: section.toStationingKm ?? 0,
       lengthKm: section.lengthKm ?? 0,
       rawRunS: section.rawRunS,
-      scheduledRunS: section.scheduledRunS,
       dwellAtToS: section.dwellAtToS ?? 0,
+      maxSpeedKmh: section.maxSpeedKmh ?? null,
     }));
+    // A COYPU that keeps every leg and dwell on the rounding step stores its scheduled dwells, older datasets are scheduled again from their raw times
+    if (scenario.sections.length > 0 && scenario.sections.every((section) => section.scheduledDwellAtToS !== undefined)) {
+      legs = stored.map((leg, index) => ({ ...leg, scheduledRunS: scenario.sections[index]?.scheduledRunS ?? null, scheduledDwellAtToS: scenario.sections[index]?.scheduledDwellAtToS ?? null }));
+    } else {
+      const scheduled = scenario.status === "ok" ? scheduleLegs(stored, pattern, scheduleSettings) : null;
+      legs = scheduledLegs(stored, scheduled);
+      scheduledOriginDestS = scheduled?.scheduledOriginDestS ?? null;
+      isLegRoundingRelaxed = scheduled?.isLegRoundingRelaxed ?? false;
+    }
   }
   return {
     scenarioKey: `matrix|${tier}|${vehicle.vehicleKey}|${pattern}|${direction}`,
@@ -187,16 +201,16 @@ function classicalScenarios(project: ProjectExtract, stops: readonly SourceStop[
     const details = computeTravelTimeSectionDetails(run.stationsM, run.timesS, ordered);
     const status = run.warning ? classicalWarningStatus.get(run.warning) ?? run.warning : run.stationsM.length === 0 ? "noTrackData" : ordered.length < 2 ? "tooFewStops" : "ok";
     const scheduled = status === "ok" ? scheduleLegs(details.legs.map((leg) => ({ rawRunS: leg.runTimeS, dwellAtToS: leg.dwellAtToS, lengthKm: leg.lengthKm })), pattern, project.scheduleSettings) : null;
-    const legs: TravelLeg[] = status === "ok" ? details.legs.map((leg, index) => ({
+    const legs = status === "ok" ? scheduledLegs(details.legs.map((leg) => ({
       fromStopId: leg.fromStop.stopId,
       toStopId: leg.toStop.stopId,
       fromStationingKm: activeKm.get(leg.fromStop.stopId) ?? leg.fromStationKm,
       toStationingKm: activeKm.get(leg.toStop.stopId) ?? leg.toStationKm,
       lengthKm: leg.lengthKm,
       rawRunS: leg.runTimeS,
-      scheduledRunS: scheduled?.scheduledLegsS[index] ?? null,
       dwellAtToS: leg.dwellAtToS,
-    })) : [];
+      maxSpeedKmh: legMaxSpeedKmh(run.stationsM, run.speedsMs, leg.fromStationKm, leg.toStationKm),
+    })), scheduled) : [];
     const first = ordered[0];
     const last = ordered[ordered.length - 1];
     const customLabel = settings?.directionLabels[direction] ?? "";

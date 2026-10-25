@@ -37,7 +37,8 @@ describe("JsonCapture", () => {
 
   it("selects the travel time parts of a COYPU project and unwraps numpy arrays", () => {
     expect(isTravelTimePath(["calculationCache", "dataStorage", "kinematicsTimeS_0"])).toBe(true);
-    expect(isTravelTimePath(["calculationCache", "dataStorage", "kinematicsSpeedM_0"])).toBe(false);
+    expect(isTravelTimePath(["calculationCache", "dataStorage", "kinematicsSpeedM_0"])).toBe(true);
+    expect(isTravelTimePath(["calculationCache", "dataStorage", "kinematicsAcceleration_0"])).toBe(false);
     expect(isTravelTimePath(["calculationCache", "dataStorage", "scenarioMatrix"])).toBe(true);
     expect(isTravelTimePath(["vehicleConfiguration", "settingsData", "vehicles"])).toBe(true);
     expect(isTravelTimePath(["alignmentsData", "landXml", "stationHorizontal"])).toBe(false);

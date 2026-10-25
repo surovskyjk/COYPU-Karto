@@ -16,7 +16,7 @@ import { kartoFolderName, lineAttributesFileName, readLineAttributes, updateLine
 import { buildLineSource } from "./lineSource.ts";
 import type { LineSource } from "./lineSource.ts";
 
-const cacheVersion = 3;
+const cacheVersion = 4;
 const overridesFolderName = kartoFolderName;
 const selfWriteWindowMs = 2000;
 

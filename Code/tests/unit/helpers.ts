@@ -15,6 +15,7 @@ import { writeSyntheticNetwork } from "../../tools/makeSyntheticNetwork.ts";
 export const codeFolder = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 export const fixturePath = join(codeFolder, "tests/fixtures/kralupyNeratovice092.coypu");
 export const referencePath = join(codeFolder, "tests/fixtures/kralupyNeratovice092.reference.json");
+export const scheduleFixturePath = join(codeFolder, "tests/fixtures/kralupyLouny110.schedule.json");
 
 export const testSettings: NetworkSettings = {
   stationMergeDistanceM: 300,

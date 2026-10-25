@@ -38,6 +38,8 @@ const sectionSchema = z.object({
   rawRunS: nullableNumber,
   scheduledRunS: nullableNumber,
   dwellAtToS: nullableNumber,
+  scheduledDwellAtToS: nullableNumber.optional(),
+  maxSpeedKmh: nullableNumber.optional(),
 });
 
 const scenarioSchema = z.object({

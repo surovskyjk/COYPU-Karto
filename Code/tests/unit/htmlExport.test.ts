@@ -2,7 +2,7 @@
 import { inflateSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { decodeBasemap, decodeNetwork, encodeBasemap, encodeNetwork } from "../../src/core/codec/networkCodec.ts";
-import { formatDuration } from "../../src/core/travelTimes.ts";
+import { formatDuration, roundHalfEven } from "../../src/core/travelTimes.ts";
 import { projectedBasemap } from "../../src/host/basemapService.ts";
 import { buildHtmlExport, filterNetworkForPreset, normalizePreset } from "../../src/host/htmlExporter.ts";
 import { compileSources, loadFixtureSource, loadSyntheticSources } from "./helpers.ts";
@@ -30,7 +30,8 @@ describe("networkCodec", () => {
         expect(shown(decodedScenario?.scheduledOriginDestS)).toBe(shown(scenario.scheduledOriginDestS));
         expect(shown(decodedScenario?.rawTotalRunS)).toBe(shown(scenario.rawTotalRunS));
         expect(Math.abs((decodedScenario?.rawOriginDestS ?? 0) - (scenario.rawOriginDestS ?? 0))).toBeLessThanOrEqual(0.001);
-        expect(decodedScenario?.legs.map((leg) => [leg.fromStopId, leg.toStopId, shown(leg.rawRunS), shown(leg.scheduledRunS)])).toEqual(scenario.legs.map((leg) => [leg.fromStopId, leg.toStopId, shown(leg.rawRunS), shown(leg.scheduledRunS)]));
+        const speed = (speedKmh: number | null | undefined) => (speedKmh === null || speedKmh === undefined ? null : roundHalfEven(speedKmh));
+        expect(decodedScenario?.legs.map((leg) => [leg.fromStopId, leg.toStopId, shown(leg.rawRunS), shown(leg.scheduledRunS), shown(leg.scheduledDwellAtToS), speed(leg.maxSpeedKmh)])).toEqual(scenario.legs.map((leg) => [leg.fromStopId, leg.toStopId, shown(leg.rawRunS), shown(leg.scheduledRunS), shown(leg.scheduledDwellAtToS), speed(leg.maxSpeedKmh)]));
       });
     });
   });

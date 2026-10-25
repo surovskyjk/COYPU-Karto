@@ -3,7 +3,7 @@ import type { MessageKey, Translator } from "../core/i18n/i18n.ts";
 import type { CompiledNetwork, DirectionKey, NetworkLine, PatternKey, TierKey, TravelScenario } from "../core/model/types.ts";
 import { patternKeys, tierKeys } from "../core/model/types.ts";
 import { compareNatural } from "../core/text.ts";
-import { formatDuration } from "../core/travelTimes.ts";
+import { formatDuration, roundHalfEven } from "../core/travelTimes.ts";
 import { h, segmented, selectBox } from "../viewer/dom.ts";
 
 export interface TravelTimesContext {
@@ -27,11 +27,8 @@ function pythonNumber(value: number | null, decimals: number): string {
 }
 
 // Integer text of a value rounded half to even, like Python's format with no decimals
-function halfEven(value: number): string {
-  const floor = Math.floor(value);
-  const difference = value - floor;
-  const rounded = difference > 0.5 ? floor + 1 : difference < 0.5 ? floor : floor % 2 === 0 ? floor : floor + 1;
-  return String(rounded);
+function halfEven(value: number | null): string {
+  return value === null ? "–" : String(roundHalfEven(value));
 }
 
 // One CSV field quoted like Python's csv module does when it holds a separator, a quote or a line break
@@ -204,10 +201,10 @@ export class TravelTimesView {
     if (selected.isLegRoundingRelaxed) this.root.append(h("p", { className: "kartoHint", text: t("timesRelaxed") }));
   }
 
-  // Legs of one result with length, raw and timetable time and dwell, the destination dwell left out like in COYPU
+  // Legs of one result with length, raw and timetable time, dwell, timetable dwell and highest speed, the destination dwell left out like in COYPU
   private legsTable(line: NetworkLine, scenario: TravelScenario): HTMLElement {
     const t = this.context.translator.t;
-    const head = h("thead", {}, [h("tr", {}, [t("timesColSegment"), t("timesColLength"), t("timesColRaw"), t("timesColScheduled"), t("timesColDwell")].map((title, index) => h("th", { className: index > 0 ? "isNumber" : "", text: title })))]);
+    const head = h("thead", {}, [h("tr", {}, [t("timesColSegment"), t("timesColLength"), t("timesColRaw"), t("timesColScheduled"), t("timesColDwell"), t("timesColScheduledDwell"), t("timesColMaxSpeed")].map((title, index) => h("th", { className: index > 0 ? "isNumber" : "", text: title })))]);
     const body = h("tbody");
     scenario.legs.forEach((leg, index) => {
       const isLast = index === scenario.legs.length - 1;
@@ -217,6 +214,8 @@ export class TravelTimesView {
         h("td", { className: "isNumber", text: this.timeText(leg.rawRunS) }),
         h("td", { className: "isNumber", text: this.timeText(leg.scheduledRunS) }),
         h("td", { className: "isNumber", text: isLast ? "–" : halfEven(leg.dwellAtToS) }),
+        h("td", { className: "isNumber", text: isLast ? "–" : halfEven(leg.scheduledDwellAtToS) }),
+        h("td", { className: "isNumber", text: halfEven(leg.maxSpeedKmh) }),
       ]));
     });
     if (scenario.legs.length > 0) {
@@ -228,6 +227,8 @@ export class TravelTimesView {
         h("td", { className: "isNumber", text: this.timeText(rawTotal) }),
         h("td", { className: "isNumber", text: this.timeText(scheduledTotal) }),
         h("td", { className: "isNumber", text: halfEven(scenario.legs.slice(0, -1).reduce((sum, leg) => sum + leg.dwellAtToS, 0)) }),
+        h("td", { className: "isNumber", text: scheduledTotal === null ? "–" : halfEven(scenario.legs.slice(0, -1).reduce((sum, leg) => sum + (leg.scheduledDwellAtToS ?? 0), 0)) }),
+        h("td", { className: "isNumber", text: halfEven(scenario.legs.some((leg) => leg.maxSpeedKmh === null) ? null : Math.max(...scenario.legs.map((leg) => leg.maxSpeedKmh as number))) }),
       ]));
     }
     return h("div", { className: "studioTableScroll isCompact" }, [h("table", { className: "studioTable studioLegs" }, [head, body])]);
@@ -261,11 +262,12 @@ export class TravelTimesView {
       card(t("timesScheduledOriginDest"), this.timeText(run.scheduledOriginDestS), patternDirection),
     ]));
     this.root.append(h("div", { className: "studioH2 isSpaced", text: t("timesInterstation") }));
-    const head = h("thead", {}, [h("tr", {}, [h("th", { text: t("timesColSegment") }), h("th", { className: "isNumber", text: t("timesColTravel") }), h("th", { className: "isNumber", text: t("timesColScheduled") })])]);
+    const head = h("thead", {}, [h("tr", {}, [h("th", { text: t("timesColSegment") }), h("th", { className: "isNumber", text: t("timesColTravel") }), h("th", { className: "isNumber", text: t("timesColScheduled") }), h("th", { className: "isNumber", text: t("timesColMaxSpeed") })])]);
     const body = h("tbody", {}, run.legs.map((leg) => h("tr", {}, [
       h("td", { text: `${this.stopCaption(line, leg.fromStopId)} → ${this.stopCaption(line, leg.toStopId)}` }),
       h("td", { className: "isNumber", text: this.timeText(leg.rawRunS) }),
       h("td", { className: "isNumber", text: this.timeText(leg.scheduledRunS) }),
+      h("td", { className: "isNumber", text: halfEven(leg.maxSpeedKmh) }),
     ])));
     this.root.append(h("div", { className: "studioTableScroll isCompact" }, [h("table", { className: "studioTable studioLegs" }, [head, body])]));
     if (run.isLegRoundingRelaxed) this.root.append(h("p", { className: "kartoHint", text: t("timesRelaxed") }));

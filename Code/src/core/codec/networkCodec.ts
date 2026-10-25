@@ -1,7 +1,7 @@
 // Compact deterministic encoding of a compiled network and basemap for the self-contained HTML export
 import type { BasemapFeature, BasemapLayer, BasemapLayerKey, ChainedPolyline, CompiledNetwork, DirectionKey, FileStatus, LineCategory, LineStop, NetworkLine, NetworkStation, PatternKey, ProjectedBasemap, ScheduleSettings, TierKey, TravelScenario, VehicleClass } from "../model/types.ts";
 
-export const codecVersion = 2;
+export const codecVersion = 3;
 
 const categoryCodes: LineCategory[] = ["unspecified", "regional", "national"];
 const missingValue = -1;
@@ -79,7 +79,7 @@ export function encodeNetwork(network: CompiledNetwork, includeLod3: boolean): E
     const stops = line.stops.map((stop): [string, number, number, number, number] => [stop.stopId, stationIndex.get(stop.stationId) ?? missingValue, Math.round(stop.stationingKm * 1000), Math.round(stop.dwellTimeS), (stop.stopInOs ? 1 : 0) | (stop.stopInSp ? 2 : 0) | (stop.stopInEx ? 4 : 0)]);
     const scenarios = line.scenarios.map((scenario): EncodedScenario => {
       const legs: number[] = [];
-      for (const leg of scenario.legs) legs.push(stopIndex.get(leg.fromStopId) ?? missingValue, stopIndex.get(leg.toStopId) ?? missingValue, Math.round(leg.fromStationingKm * 1000), Math.round(leg.toStationingKm * 1000), Math.round(leg.lengthKm * 1000), millis(leg.rawRunS), millis(leg.scheduledRunS), millis(leg.dwellAtToS));
+      for (const leg of scenario.legs) legs.push(stopIndex.get(leg.fromStopId) ?? missingValue, stopIndex.get(leg.toStopId) ?? missingValue, Math.round(leg.fromStationingKm * 1000), Math.round(leg.toStationingKm * 1000), Math.round(leg.lengthKm * 1000), millis(leg.rawRunS), millis(leg.scheduledRunS), millis(leg.dwellAtToS), millis(leg.scheduledDwellAtToS), millis(leg.maxSpeedKmh));
       return [scenario.tier, scenario.vehicleClass, scenario.pattern, scenario.direction, scenario.status, millis(scenario.rawOriginDestS), millis(scenario.scheduledOriginDestS), scenario.isLegRoundingRelaxed ? 1 : 0, scenario.vehicleName, scenario.directionLabel, `${scenario.originStopId ?? ""}|${scenario.destinationStopId ?? ""}`, legs, scenario.source, scenario.vehicleKey, scenario.vehicleIndex, millis(scenario.rawTotalRunS)];
     });
     return [line.lineId, line.lineNumber, line.lineName, categoryCodes.indexOf(line.category), Math.round(line.lengthKm * 1000), line.sourceFile, line.status, line.travelTimesStatus, line.generatedAt, line.coypuVersion, geometry, stops, scenarios, line.scheduleSettings, line.tiers, (line.electrified ? 1 : 0) | (line.narrowGauge ? 2 : 0)];
@@ -101,8 +101,10 @@ export function decodeNetwork(encoded: EncodedNetwork): CompiledNetwork {
     const scenarios: TravelScenario[] = encodedScenarios.map(([tier, vehicleClass, pattern, direction, scenarioStatus, rawOd, scheduledOd, relaxed, vehicleName, directionLabel, endpoints, legs, source = "matrix", vehicleKey = vehicleClass, vehicleIndex = 0, rawTotal = missingValue]) => {
       const [originStopId, destinationStopId] = endpoints.split("|");
       const decodedLegs: TravelScenario["legs"] = [];
-      for (let index = 0; index < legs.length; index += 8) {
-        decodedLegs.push({ fromStopId: stopIdAt(legs[index] as number), toStopId: stopIdAt(legs[index + 1] as number), fromStationingKm: (legs[index + 2] as number) / 1000, toStationingKm: (legs[index + 3] as number) / 1000, lengthKm: (legs[index + 4] as number) / 1000, rawRunS: timeOf(legs[index + 5] as number, scale), scheduledRunS: timeOf(legs[index + 6] as number, scale), dwellAtToS: timeOf(legs[index + 7] as number, scale) ?? 0 });
+      const stride = encoded.codecVersion >= 3 ? 10 : 8;
+      for (let index = 0; index < legs.length; index += stride) {
+        const extra = (offset: number) => (stride > offset ? timeOf(legs[index + offset] as number, scale) : null);
+        decodedLegs.push({ fromStopId: stopIdAt(legs[index] as number), toStopId: stopIdAt(legs[index + 1] as number), fromStationingKm: (legs[index + 2] as number) / 1000, toStationingKm: (legs[index + 3] as number) / 1000, lengthKm: (legs[index + 4] as number) / 1000, rawRunS: timeOf(legs[index + 5] as number, scale), scheduledRunS: timeOf(legs[index + 6] as number, scale), dwellAtToS: timeOf(legs[index + 7] as number, scale) ?? 0, scheduledDwellAtToS: extra(8), maxSpeedKmh: extra(9) });
       }
       const scenarioSource = source === "classical" ? "classical" : "matrix";
       const scenarioKey = scenarioSource === "classical" ? `classical|${vehicleKey}` : `matrix|${tier}|${vehicleKey}|${pattern}|${direction}`;

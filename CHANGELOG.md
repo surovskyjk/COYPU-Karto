@@ -1,5 +1,20 @@
 # Changelog
 
+## [Unreleased]
+
+**Jízdní řád v celých krocích**
+
+- Každá jízdní doba podle jízdního řádu (T_sch) je násobkem kroku zaokrouhlení z COYPU (např. 30 s): úseky, sloučené úseky na LOD 1 a 2 i celá trať. Dříve se u Os s mnoha krátkými úseky (např. trať 110 Kralupy – Louny) úseky vůbec nezaokrouhlovaly (02:51, 08:09) a zbytek pobytů 15 s se přičítal jednomu úseku.
+- Doba O→D se nemění: zaokrouhlí se jednou jako dosud. Úseky dostanou svou čistou dobu zaokrouhlenou nahoru, pokud to O→D dovolí. Jinak se o krok níž posunou úseky, které tím ztratí nejméně. Pobyty kratší než krok se rozdělí po celých krocích (15 s se střídá po 30 s a 0 s).
+- Příčinou byla pravidla COYPU (`schedule_rules.py`). Oprava pro COYPU se stejnými výsledky je v `Code/tools/fixture/coypuScheduleGrid.patch`.
+
+**Maximální dosažená rychlost**
+
+- Inspekční karta úseku a karta *Jízdní doby* ukazují maximální dosaženou rychlost úseku. U klasické simulace se odečte z uložené rychlosti. U matice scénářů ji ukládá COYPU s opravou výše, starší soubory ji nemají.
+- Karta *Jízdní doby* ukazuje i pobyt podle jízdního řádu.
+
+**English summary.** Every scheduled time is now a whole rounding step (legs, merged sections and whole runs). Before, Os runs with many short legs fell back to unrounded legs, and 15 s dwells left a fraction on one leg. The origin to destination time is unchanged. The hover card and the *Travel times* tab show the highest simulated speed of each section. COYPU needs `Code/tools/fixture/coypuScheduleGrid.patch` for the same scheduled values and for matrix speeds.
+
 ## [0.1.0] - 2026-10-25
 
 První vydání COYPU Karto, nástroje pro kartografické mapy jízdních dob na české železniční síti z projektů COYPU.
