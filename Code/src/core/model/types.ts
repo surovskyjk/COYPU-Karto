@@ -39,7 +39,7 @@ export interface LineStop {
   stopInEx: boolean;
 }
 
-// One leg between consecutive stops of a scenario exactly as COYPU computed it
+// One leg between consecutive stops of a scenario exactly as COYPU computed it, with the scheduled dwell at its end stop and the highest simulated speed
 export interface TravelLeg {
   fromStopId: string;
   toStopId: string;
@@ -49,6 +49,8 @@ export interface TravelLeg {
   rawRunS: number | null;
   scheduledRunS: number | null;
   dwellAtToS: number;
+  scheduledDwellAtToS: number | null;
+  maxSpeedKmh: number | null;
 }
 
 // One COYPU result: a scenario matrix cell, or the classical simulation of one vehicle with the tier, pattern and direction it ran

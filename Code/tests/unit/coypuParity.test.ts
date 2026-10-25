@@ -1,19 +1,21 @@
-// Parity tests: Karto shows exactly the travel times COYPU shows for the fixture, from the scenario matrix and from the classical simulation
+// Parity tests: Karto shows exactly the travel times and speeds COYPU shows for the fixture, from the scenario matrix and from the classical simulation
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { TravelScenario } from "../../src/core/model/types.ts";
-import { formatDuration } from "../../src/core/travelTimes.ts";
+import { formatDuration, roundHalfEven } from "../../src/core/travelTimes.ts";
 import { readCoypuArchive } from "../../src/host/coypuReader.ts";
 import { fixturePath, loadFixtureSource, referencePath } from "./helpers.ts";
 
 interface Reference {
-  matrix: Array<{ key: string; status: string; rawOriginDest: string | null; scheduledOriginDest: string | null; rawLegs: Array<string | null>; scheduledLegs: Array<string | null> }>;
-  classical: Array<{ vehicleIndex: number; total: string | null; originDest: string | null; scheduledOriginDest: string | null; legs: Array<{ label: string; travelTime: string | null }> }>;
+  matrix: Array<{ key: string; status: string; rawOriginDest: string | null; scheduledOriginDest: string | null; rawLegs: Array<string | null>; scheduledLegs: Array<string | null>; scheduledDwells: Array<string | null>; isRelaxed: boolean; maxSpeeds: Array<string | null> }>;
+  classical: Array<{ vehicleIndex: number; total: string | null; originDest: string | null; scheduledOriginDest: string | null; legs: Array<{ label: string; travelTime: string | null }>; scheduledLegs: Array<string | null>; scheduledDwells: Array<string | null>; maxSpeeds: Array<string | null> }>;
 }
 
 const reference = JSON.parse(readFileSync(referencePath, "utf8")) as Reference;
 const source = await loadFixtureSource();
 const shown = (seconds: number | null) => (seconds === null ? null : formatDuration(seconds));
+const shownSpeed = (speedKmh: number | null) => (speedKmh === null ? null : String(roundHalfEven(speedKmh)));
+const shownDwells = (scenario: TravelScenario) => scenario.legs.slice(0, -1).map((leg) => shown(leg.scheduledDwellAtToS));
 
 describe("scenario matrix parity", () => {
   it("covers every matrix cell COYPU computed", () => {
@@ -21,7 +23,7 @@ describe("scenario matrix parity", () => {
     expect(source.isPrecise).toBe(true);
   });
 
-  it("shows the raw and scheduled origin to destination and leg times exactly like the COYPU matrix panel", () => {
+  it("shows the raw and scheduled origin to destination, leg and dwell times exactly like the COYPU matrix panel", () => {
     for (const cell of reference.matrix) {
       const [tier, vehicleIndex, pattern, direction] = cell.key.split("|");
       const scenario = source.scenarios.find((candidate) => candidate.source === "matrix" && candidate.tier === tier && candidate.vehicleIndex === Number(vehicleIndex) && candidate.pattern === pattern && candidate.direction === direction) as TravelScenario;
@@ -32,23 +34,24 @@ describe("scenario matrix parity", () => {
       expect(shown(scenario.scheduledOriginDestS), cell.key).toBe(cell.scheduledOriginDest);
       expect(scenario.legs.map((leg) => shown(leg.rawRunS)), cell.key).toEqual(cell.rawLegs);
       expect(scenario.legs.map((leg) => shown(leg.scheduledRunS)), cell.key).toEqual(cell.scheduledLegs);
+      expect(shownDwells(scenario), cell.key).toEqual(cell.scheduledDwells);
+      expect(scenario.isLegRoundingRelaxed, cell.key).toBe(cell.isRelaxed);
+      expect(scenario.legs.map((leg) => shownSpeed(leg.maxSpeedKmh)), cell.key).toEqual(cell.maxSpeeds);
     }
   });
 
-  it("reproduces the scheduled values COYPU stored in the dataset with its margins and rounding", async () => {
+  it("keeps the scheduled origin to destination time COYPU stored in the dataset", async () => {
     const result = await readCoypuArchive(fixturePath);
     if (result.kind !== "ok") throw new Error("fixture unreadable");
     for (const stored of result.dataset.travelTimes.scenarios.filter((scenario) => scenario.status === "ok")) {
       const scenario = source.scenarios.find((candidate) => candidate.source === "matrix" && candidate.tier === stored.profileKey && candidate.vehicleIndex === stored.vehicleIndex && candidate.pattern === stored.patternKey && candidate.direction === stored.direction) as TravelScenario;
       expect(Math.round((scenario.scheduledOriginDestS ?? 0) * 10) / 10).toBe(stored.scheduledOriginDestS);
-      expect(scenario.legs.map((leg) => Math.round((leg.scheduledRunS ?? 0) * 10) / 10)).toEqual(stored.sections.map((section) => section.scheduledRunS));
-      expect(scenario.isLegRoundingRelaxed).toBe(stored.isLegRoundingRelaxed ?? false);
     }
   });
 });
 
 describe("classical simulation parity", () => {
-  it("shows total, origin to destination, scheduled and inter-station times exactly like the COYPU track statistics", () => {
+  it("shows total, origin to destination, scheduled and inter-station times and the highest speeds exactly like the COYPU track statistics", () => {
     const runs = source.scenarios.filter((scenario) => scenario.source === "classical");
     expect(runs).toHaveLength(reference.classical.length);
     for (const expected of reference.classical) {
@@ -58,6 +61,9 @@ describe("classical simulation parity", () => {
       expect(shown(run.rawOriginDestS)).toBe(expected.originDest);
       expect(shown(run.scheduledOriginDestS)).toBe(expected.scheduledOriginDest);
       expect(run.legs.map((leg) => shown(leg.rawRunS))).toEqual(expected.legs.map((leg) => leg.travelTime));
+      expect(run.legs.map((leg) => shown(leg.scheduledRunS))).toEqual(expected.scheduledLegs);
+      expect(shownDwells(run)).toEqual(expected.scheduledDwells);
+      expect(run.legs.map((leg) => shownSpeed(leg.maxSpeedKmh))).toEqual(expected.maxSpeeds);
       const names = new Map(source.stops.map((stop) => [stop.stopId, stop.stopName]));
       expect(run.legs.map((leg) => `${names.get(leg.fromStopId)} → ${names.get(leg.toStopId)}`)).toEqual(expected.legs.map((leg) => leg.label));
     }

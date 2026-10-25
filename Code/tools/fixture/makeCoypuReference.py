@@ -65,9 +65,34 @@ def scenariosToCsv(scenarios):
     return buffer.getvalue()
 
 
+# Stored dataset scenarios with the scheduled values the checkout computes from the project cells, like its CSV export (karto_export.buildScenario)
+def rescheduled(scenarios, dataStorage, scheduleRules, scheduleSettings):
+    cells = {(str(cell["profileKey"]), cell["vehicleIndex"], cell["patternKey"], cell["direction"]): cell
+             for cell in (dataStorage.get("scenarioMatrix") or {}).get("cells", [])}
+    result = []
+    for scenario in scenarios:
+        cell = cells[(str(scenario["profileKey"]), scenario["vehicleIndex"], scenario["patternKey"], scenario["direction"])]
+        scheduled = scheduleRules.scheduleCell(cell, scheduleSettings)
+        legs = scheduled["scheduledLegsS"] if scheduled else [None] * len(scenario["sections"])
+        result.append(dict(scenario, scheduledOriginDestS=roundOrNone(scheduled["scheduledOriginDestS"] if scheduled else None),
+                           sections=[dict(section, scheduledRunS=roundOrNone(leg))
+                                     for section, leg in zip(scenario["sections"], legs)]))
+    return result
+
+
+# Value rounded to the tenths of a second the Karto dataset keeps (karto_export.roundOrNone)
+def roundOrNone(value):
+    return None if value is None else round(float(value), 1)
+
+
 # Text of a duration exactly as COYPU shows it, None stays None
 def shown(batchMetrics, seconds):
     return None if seconds is None else batchMetrics.formatDuration(seconds)
+
+
+# Text of a speed in km/h exactly as the COYPU statistics show it, None stays None
+def shownSpeed(speedKmh):
+    return None if speedKmh is None else f"{speedKmh:.0f}"
 
 
 def main():
@@ -88,24 +113,37 @@ def main():
             "scheduledOriginDest": shown(batchMetrics, scheduled["scheduledOriginDestS"]) if scheduled else None,
             "rawLegs": [shown(batchMetrics, section["rawRunS"]) for section in cell["sections"]],
             "scheduledLegs": [shown(batchMetrics, value) for value in scheduled["scheduledLegsS"]] if scheduled else [],
+            "scheduledDwells": [shown(batchMetrics, value) for value in scheduled["scheduledDwellsS"]] if scheduled else [],
+            "isRelaxed": bool(scheduled["isLegRoundingRelaxed"]) if scheduled else False,
+            "maxSpeeds": [shownSpeed(section.get("maxSpeedKmh")) for section in cell["sections"]],
         })
 
     classical = []
     for vehicleIndex in range(int(dataStorage.get("num_vehicles", 1) or 1)):
         totalTime, originDestTime, legs = batchMetrics.computeTravelTimeSections(dataStorage, vehicleIndex)
         scheduled = scheduleRules.scheduleFromStorage(dataStorage, vehicleIndex)
+        stationsM = dataStorage.get(f"kinematicsStationM_{vehicleIndex}")
+        speedsMs = dataStorage.get(f"kinematicsSpeedM_{vehicleIndex}")
+        orderedStops = batchMetrics.orderStopsForRun(batchMetrics.stopsList(dataStorage), stationsM)
+        runLegs = batchMetrics.computeTravelTimeSectionDetails(
+            stationsM, dataStorage.get(f"kinematicsTimeS_{vehicleIndex}"), orderedStops)["legs"]
         classical.append({
             "vehicleIndex": vehicleIndex,
             "total": shown(batchMetrics, totalTime),
             "originDest": shown(batchMetrics, originDestTime),
             "scheduledOriginDest": shown(batchMetrics, scheduled["scheduledOriginDestS"]) if scheduled else None,
             "legs": [{"label": label, "travelTime": shown(batchMetrics, value)} for label, value in legs],
+            "scheduledLegs": [shown(batchMetrics, value) for value in scheduled["scheduledLegsS"]] if scheduled else [],
+            "scheduledDwells": [shown(batchMetrics, value) for value in scheduled["scheduledDwellsS"]] if scheduled else [],
+            "maxSpeeds": [shownSpeed(batchMetrics.legMaxSpeedKmh(stationsM, speedsMs, leg["fromStationKm"], leg["toStationKm"]))
+                          for leg in runLegs],
         })
 
     with zipfile.ZipFile(arguments.source, "r") as archive:
         dataset = json.loads(archive.read("karto/dataset.json").decode("utf-8"))
     reference = {"source": Path(arguments.source).name, "matrix": matrix, "classical": classical,
-                 "matrixCsv": scenariosToCsv(dataset["travelTimes"]["scenarios"])}
+                 "matrixCsv": scenariosToCsv(rescheduled(dataset["travelTimes"]["scenarios"], dataStorage,
+                                                         scheduleRules, scheduleSettings))}
     Path(arguments.output).write_text(json.dumps(reference, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(f"wrote {arguments.output}: {len(matrix)} matrix cells, {len(classical)} classical runs")
 

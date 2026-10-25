@@ -1,4 +1,4 @@
-// End to end tests of the COYPU travel times: MM:SS labels, the travel times tab, the classical simulation, the country view and basemap layers
+// End to end tests of the COYPU travel times: MM:SS labels on the rounding step, the travel times tab, the classical simulation, highest speeds, the country view and basemap layers
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
@@ -32,7 +32,9 @@ async function zoomToFixture(page: Page): Promise<void> {
 test("labels scheduled and theoretical times as MM:SS like COYPU", async ({ page }) => {
   await openStudio(page);
   await zoomToFixture(page);
-  await expect(page.locator(".kartoOverlay text", { hasText: "03:33" })).toHaveCount(1, { timeout: 10000 });
+  await expect(page.locator(".kartoOverlay text", { hasText: "03:30" })).toHaveCount(1, { timeout: 10000 });
+  const scheduled = (await page.locator(".kartoOverlay text").allTextContents()).filter((text) => /^\d{2,}:\d{2}$/.test(text));
+  for (const text of scheduled) expect(Number(text.slice(-2)) % 30).toBe(0);
   await page.getByRole("radio", { name: "Teoretická (T_raw-th)", exact: true }).click();
   await expect(page.locator(".kartoOverlay text", { hasText: "03:25" })).toHaveCount(1, { timeout: 10000 });
   const times = (await page.locator(".kartoOverlay text").allTextContents()).filter((text) => /\d:\d/.test(text));
@@ -73,12 +75,14 @@ test("lists the scenario matrix and the classical simulation of a line with the 
   await expect(cell).toHaveText("16:57");
   await cell.click();
   await expect(page.locator(".studioLegs tr.isTotal")).toContainText("14:57");
-  await expect(page.locator(".studioLegs")).toContainText("03:33");
+  await expect(page.locator(".studioLegs")).toContainText("03:30");
+  await expect(page.locator(".studioLegs thead")).toContainText("Pobyt dle JŘ [s]");
+  await expect(page.locator(".studioLegs thead")).toContainText("Max. rychlost [km/h]");
   await expect(page.locator('.studioMatrixCell[data-tier="K"]').first()).toHaveText("není homologováno");
   const downloadPromise = page.waitForEvent("download");
   await page.click("button[data-action=exportMatrixCsv]");
   const csv = readFileSync(await (await downloadPromise).path(), "utf8");
-  expect(csv.split("\n")[1]).toBe("100|v0|Os|forward,100,0,DMU BR 650 (CD 840),Os,forward,Neratovice → Kralupy nad Vltavou,ok,1180.6,1057.5,937.5,120.0,1110.0,s001,s002,0.376,5.038,4.662,217.1,229.3,30.0");
+  expect(csv.split("\n")[1]).toBe("100|v0|Os|forward,100,0,DMU BR 650 (CD 840),Os,forward,Neratovice → Kralupy nad Vltavou,ok,1180.6,1057.5,937.5,120.0,1110.0,s001,s002,0.376,5.038,4.662,217.1,210.0,30.0");
   await page.getByRole("radio", { name: "Klasická simulace (Statistika trati)", exact: true }).click();
   await expect(page.locator(".studioCards")).toContainText("19:19");
   await expect(page.locator(".studioCards")).toContainText("17:16");
@@ -93,4 +97,24 @@ test("draws the classical simulation on the map in the direction it was run", as
   await page.getByRole("radio", { name: "Teoretická (T_raw-th)", exact: true }).click();
   await expect(page.locator(".kartoOverlay text", { hasText: "03:52" })).toHaveCount(1, { timeout: 10000 });
   await expect(page.locator(".kartoLegend")).toContainText("klasická simulace COYPU");
+});
+
+test("shows the highest simulated speed of a section in the inspection card", async ({ page }) => {
+  await openStudio(page);
+  await zoomToFixture(page);
+  const hoverLabel = async (text: string) => {
+    const box = await page.locator(".kartoOverlay text", { hasText: text }).first().boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.move(0, 0);
+    await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2);
+    return page.locator(".kartoHover.isVisible");
+  };
+  await expect(page.locator(".kartoOverlay text", { hasText: "03:30" })).toHaveCount(1, { timeout: 10000 });
+  await expect(await hoverLabel("03:30")).toContainText("Max. dosažená rychlostnení v souboru COYPU");
+  await page.getByRole("radio", { name: "Klasická simulace", exact: true }).click();
+  await page.getByRole("radio", { name: "Teoretická (T_raw-th)", exact: true }).click();
+  await expect(page.locator(".kartoOverlay text", { hasText: "03:52" })).toHaveCount(1, { timeout: 10000 });
+  const card = await hoverLabel("03:52");
+  await expect(card).toContainText("Úžice → Chvatěruby");
+  await expect(card).toContainText("Max. dosažená rychlost111 km/h");
 });

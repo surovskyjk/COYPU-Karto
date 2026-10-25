@@ -1,4 +1,4 @@
-// Travel time segments per level of detail built only from the raw and scheduled values computed by COYPU, and their COYPU display format
+// Travel time segments per level of detail built only from the raw and scheduled values computed with the COYPU rules, and their COYPU display format
 import type { DirectionKey, LineStop, LodLevel, NetworkLine, NetworkStation, PatternKey, ScenarioSource, TierKey, TimeMetric, TravelScenario } from "./model/types.ts";
 
 export interface TimedSegment {
@@ -16,6 +16,7 @@ export interface TimedSegment {
   legCount: number;
   isWholeScenario: boolean;
   isRelaxed: boolean;
+  maxSpeedKmh: number | null;
   source: ScenarioSource;
   tier: TierKey;
   pattern: PatternKey;
@@ -41,7 +42,12 @@ function addStored(total: number | null, value: number | null): number | null {
   return total === null || value === null ? null : total + value;
 }
 
-// Segments between consecutive break stops of a scenario, legs and intermediate dwells summed as stored
+// Highest of two stored speeds, any missing value makes the maximum unavailable
+function maxStored(maximum: number | null, value: number | null): number | null {
+  return maximum === null || value === null ? null : Math.max(maximum, value);
+}
+
+// Segments between consecutive break stops of a scenario: legs summed with the dwells between them, the scheduled dwells for the timetable time
 export function buildSegments(line: NetworkLine, scenario: TravelScenario, lod: LodLevel, stationsById: ReadonlyMap<string, NetworkStation>): TimedSegment[] {
   const stopsById = new Map(line.stops.map((stop) => [stop.stopId, stop]));
   const segments: TimedSegment[] = [];
@@ -49,18 +55,20 @@ export function buildSegments(line: NetworkLine, scenario: TravelScenario, lod: 
   let startIndex = 0;
   let rawS: number | null = 0;
   let scheduledS: number | null = 0;
+  let maxSpeedKmh: number | null = 0;
   let lengthKm = 0;
   for (let index = 0; index < legs.length; index += 1) {
     const leg = legs[index] as TravelScenario["legs"][number];
     rawS = addStored(rawS, leg.rawRunS);
     scheduledS = addStored(scheduledS, leg.scheduledRunS);
+    maxSpeedKmh = maxStored(maxSpeedKmh, leg.maxSpeedKmh);
     lengthKm += leg.lengthKm;
     const toStop = stopsById.get(leg.toStopId);
     const isLast = index === legs.length - 1;
     const splits = isLast || (toStop !== undefined && isBreakStop(lod, toStop, stationsById.get(toStop.stationId)));
     if (!splits) {
       rawS = addStored(rawS, leg.dwellAtToS);
-      scheduledS = addStored(scheduledS, leg.dwellAtToS);
+      scheduledS = addStored(scheduledS, leg.scheduledDwellAtToS ?? leg.dwellAtToS);
       continue;
     }
     const firstLeg = legs[startIndex] as TravelScenario["legs"][number];
@@ -81,6 +89,7 @@ export function buildSegments(line: NetworkLine, scenario: TravelScenario, lod: 
       legCount: index - startIndex + 1,
       isWholeScenario,
       isRelaxed: scenario.isLegRoundingRelaxed && !isWholeScenario,
+      maxSpeedKmh,
       source: scenario.source,
       tier: scenario.tier,
       pattern: scenario.pattern,
@@ -89,6 +98,7 @@ export function buildSegments(line: NetworkLine, scenario: TravelScenario, lod: 
     startIndex = index + 1;
     rawS = 0;
     scheduledS = 0;
+    maxSpeedKmh = 0;
     lengthKm = 0;
   }
   return segments;
@@ -110,6 +120,13 @@ export function formatDuration(seconds: number): string {
 // Display text of a stored time, the same MM:SS format for theoretical and timetable times like COYPU
 export function formatTravelTime(seconds: number): string {
   return formatDuration(seconds);
+}
+
+// Whole number rounded half to even, like Python's format with no decimals that COYPU shows speeds and dwells with
+export function roundHalfEven(value: number): number {
+  const floor = Math.floor(value);
+  const difference = value - floor;
+  return difference > 0.5 ? floor + 1 : difference < 0.5 ? floor : floor % 2 === 0 ? floor : floor + 1;
 }
 
 // Commercial speed in km/h of a segment for the displayed metric, null without a stored time

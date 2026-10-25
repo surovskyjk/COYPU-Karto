@@ -12,6 +12,7 @@ export interface MatrixSection {
   lengthKm: number;
   rawRunS: number | null;
   dwellAtToS: number;
+  maxSpeedKmh: number | null;
 }
 
 // One scenario matrix cell exactly as COYPU keeps it in memory, before the Karto dataset rounds it to tenths of a second
@@ -41,11 +42,12 @@ export interface ProjectVehicle {
   directionLabels: { forward: string; reverse: string };
 }
 
-// Distance and time samples of one vehicle of the classical simulation, with the warning COYPU recorded for it
+// Distance, time and speed samples of one vehicle of the classical simulation, with the warning COYPU recorded for it
 export interface ClassicalRun {
   vehicleIndex: number;
   stationsM: number[];
   timesS: number[];
+  speedsMs: number[];
   warning: string | null;
 }
 
@@ -66,7 +68,7 @@ const maxVehicles = 5;
 
 const dataStorageKeys = new Set(["num_vehicles", "activeProfileKey", "simulatedTrainStops", "scenarioMatrix"]);
 const settingsKeys = new Set(["vehicles", "runReversed", "activeStopPattern", "trainStops", "scheduleSettings"]);
-const kinematicsKey = /^kinematics(StationM|TimeS|Warning)_\d+$/;
+const kinematicsKey = /^kinematics(StationM|TimeS|SpeedM|Warning)_\d+$/;
 
 // True for the parts of project.json that hold travel times or the settings they were computed with
 export function isTravelTimePath(path: JsonPath): boolean {
@@ -129,6 +131,7 @@ function matrixCellsOf(value: unknown): MatrixCell[] | null {
         lengthKm: Number(section["lengthKm"] ?? 0),
         rawRunS: numberOrNull(section["rawRunS"]),
         dwellAtToS: Number(section["dwellAtToS"] ?? 0),
+        maxSpeedKmh: numberOrNull(section["maxSpeedKmh"]),
       })),
     };
   });
@@ -155,10 +158,11 @@ export function projectExtractOf(captured: ReadonlyMap<string, unknown>): Projec
   for (let vehicleIndex = 0; vehicleIndex < vehicleCount; vehicleIndex += 1) {
     const stationsM = numbersOf(storage(`kinematicsStationM_${vehicleIndex}`));
     const timesS = numbersOf(storage(`kinematicsTimeS_${vehicleIndex}`));
+    const speedsMs = numbersOf(storage(`kinematicsSpeedM_${vehicleIndex}`));
     const warning = storage(`kinematicsWarning_${vehicleIndex}`);
     const hasSamples = stationsM.length > 0 && stationsM.length === timesS.length;
     if (!hasSamples && typeof warning !== "string") continue;
-    runs.push({ vehicleIndex, stationsM: hasSamples ? stationsM : [], timesS: hasSamples ? timesS : [], warning: typeof warning === "string" && warning ? warning : null });
+    runs.push({ vehicleIndex, stationsM: hasSamples ? stationsM : [], timesS: hasSamples ? timesS : [], speedsMs: hasSamples && speedsMs.length === stationsM.length ? speedsMs : [], warning: typeof warning === "string" && warning ? warning : null });
   }
   const storedStops = captured.get("stopsData/trainStops") ?? settings("trainStops");
   const activeProfileKey = storage("activeProfileKey");

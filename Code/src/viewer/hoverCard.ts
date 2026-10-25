@@ -4,7 +4,7 @@ import type { CompiledNetwork, NetworkLine, NetworkStation, PatternKey } from ".
 import { patternKeys } from "../core/model/types.ts";
 import { patternShort, tierName } from "../core/render/legendModel.ts";
 import type { ResolvedLine } from "../core/scenarioResolver.ts";
-import { commercialSpeedKmh, formatDuration } from "../core/travelTimes.ts";
+import { commercialSpeedKmh, formatDuration, roundHalfEven } from "../core/travelTimes.ts";
 import type { TimedSegment } from "../core/travelTimes.ts";
 import { compareNatural } from "../core/text.ts";
 import { h } from "./dom.ts";
@@ -56,7 +56,7 @@ function stopName(line: NetworkLine, stopId: string): string {
   return line.stops.find((stop) => stop.stopId === stopId)?.stopName ?? stopId;
 }
 
-// Card describing a segment: line, section, length, both COYPU times in MM:SS, commercial speed and the scenario they come from
+// Card describing a segment: line, section, length, both COYPU times in MM:SS, commercial and highest simulated speed and the scenario they come from
 export function segmentCard(segment: TimedSegment, resolved: ResolvedLine | undefined, translator: Translator): HTMLElement {
   const line = resolved?.line;
   const card = h("div", { className: "kartoCard" });
@@ -69,6 +69,7 @@ export function segmentCard(segment: TimedSegment, resolved: ResolvedLine | unde
   card.append(row(`${translator.t("hoverTime")} ${translator.t("metricRawShort")}`, timeText(segment.rawS)));
   const speed = commercialSpeedKmh(segment, "scheduled");
   if (speed !== null) card.append(row(translator.t("hoverSpeed"), `${translator.formatInteger(speed)} ${translator.t("unitKmh")}`));
+  card.append(row(translator.t("hoverMaxSpeed"), segment.maxSpeedKmh === null ? translator.t("hoverMaxSpeedMissing") : `${translator.formatInteger(roundHalfEven(segment.maxSpeedKmh))} ${translator.t("unitKmh")}`));
   const sourceText = translator.t(segment.source === "classical" ? "sourceClassicalShort" : "sourceMatrixShort");
   card.append(h("div", { className: "kartoCardFoot", text: `${segment.vehicleName} · ${patternShort(segment.pattern, translator)} · ${tierName(segment.tier, translator)} · ${sourceText}` }));
   return card;
