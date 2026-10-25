@@ -350,7 +350,8 @@ npm run check          # typecheck + ESLint + lint komentářů + kontrola tajem
    - sestaví reprodukovatelné archivy (`node tools/packageRelease.ts --version <verze>`)
    - ověří Windows balíček na čistém Windows bez nainstalovaného Node.js
    - vytvoří vydání s archivy a `SHA256SUMS.txt`
-5. Používá jen dočasný `GITHUB_TOKEN`, žádné uložené přihlašovací údaje.
+5. Existující vydání se nepřepisuje. Nové sestavení stejné verze z aktuálního `main` vznikne jen se zaškrtnutou volbou *replace*, která původní vydání i značku smaže a vytvoří znovu.
+6. Používá jen dočasný `GITHUB_TOKEN`, žádné uložené přihlašovací údaje.
 
 Balíčky lze sestavit i lokálně stejným příkazem. Výsledek je v `release/` a stejný commit dá bajtově shodné archivy.
 
@@ -369,7 +370,7 @@ COYPU Karto turns COYPU v2 projects (`karto/dataset.json` and the travel time pa
 
 - **Install:** download `COYPU-Karto-<version>-win-x64.zip` from the private Releases page (bundled, checksum-verified Node.js, nothing to install) or the portable ZIP (needs Node.js 22.18+). Verify it against `SHA256SUMS.txt`, unzip, put `.coypu` files into `Data/CZ` and run `Code/Karto.cmd`. To update, extract the new archive over the same folder; your data, local settings and exports are not part of the archive and stay.
 - **Run from source:** `Code/Karto.cmd` (Node.js 22.18+). It opens the studio in a chromeless Edge window.
-- **Release:** run the *Release* workflow with a version. It tests, builds reproducible archives, smoke tests the Windows package and publishes the release using only the temporary `GITHUB_TOKEN`.
+- **Release:** run the *Release* workflow with a version. It tests, builds reproducible archives, smoke tests the Windows package and publishes the release using only the temporary `GITHUB_TOKEN`. An existing release is never overwritten unless the run sets *replace*, which rebuilds that version from the current `main`.
 - **Studio:**
   - three-tier semantic zoom
   - uniform or category-based composite scenarios
