@@ -1,6 +1,6 @@
 {
   "name": "coypu-karto",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "COYPU Karto: cartographic travel time maps of the Czech railway network from COYPU projects",
   "private": true,
   "type": "module",
