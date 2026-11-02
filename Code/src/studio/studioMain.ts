@@ -10,7 +10,7 @@ import { defaultLayerVisibility, layersVersion } from "../core/render/styles.ts"
 import type { ColorMode } from "../core/render/styles.ts";
 import { viewBbox } from "../core/render/view.ts";
 import type { LodThresholds } from "../core/render/view.ts";
-import { defaultScenarioState } from "../core/scenarioResolver.ts";
+import { defaultScenarioState, fitScenarioToData } from "../core/scenarioResolver.ts";
 import type { ScenarioState } from "../core/scenarioResolver.ts";
 import { buildSearchIndex } from "../core/search.ts";
 import type { SearchEntry } from "../core/search.ts";
@@ -117,6 +117,7 @@ class Studio {
     const configDisplay = this.state.config.display;
     this.display = { colorMode: configDisplay.colorMode as ColorMode, layers: { ...defaultLayerVisibility, ...configDisplay.layers }, locale: this.translator.locale, uncategorizedAs: this.state.config.network.uncategorizedAs, viewMode: configDisplay.viewMode === "network" ? "network" : "travelTimes", showTimesInNetwork: configDisplay.showTimesInNetwork === true };
     await this.loadData();
+    this.scenario = fitScenarioToData(this.scenario, this.network.lines, this.display.uncategorizedAs);
     await preloadFonts();
     this.printJob = this.defaultPrintJob();
     this.buildLayout(root);
@@ -191,7 +192,7 @@ class Studio {
 
   // Apply a scenario changed outside the sidebar and keep the sidebar in sync
   private applyScenario(scenario: ScenarioState): void {
-    this.scenario = scenario;
+    this.scenario = fitScenarioToData(scenario, this.network.lines, this.display.uncategorizedAs);
     this.mapView.setState(this.scenario, this.display);
     this.rebuildSidePanel();
     this.renderLinesTable();
@@ -234,7 +235,9 @@ class Studio {
       void (async () => {
         this.state = await getJson<HostState>("/api/state");
         await this.loadData();
+        this.scenario = fitScenarioToData(this.scenario, this.network.lines, this.display.uncategorizedAs);
         this.mapView.setData(this.network, this.basemap, false);
+        this.mapView.setState(this.scenario, this.display);
         this.rebuildSidePanel();
         this.renderLinesTable();
         this.showToast(this.translator.t("dataChanged"));

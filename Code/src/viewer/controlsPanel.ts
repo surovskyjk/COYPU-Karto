@@ -1,13 +1,13 @@
 // Scenario, metric, direction, colour mode and layer controls shared by the studio and the exported map
 import type { MessageKey, Translator } from "../core/i18n/i18n.ts";
-import type { BasemapLayerKey, CompiledNetwork, LineCategory, PatternKey, ProjectedBasemap, ScenarioSource, TierKey, TimeMetric, VehicleKey } from "../core/model/types.ts";
-import { basemapLayerKeys, patternKeys, tierKeys, vehicleClasses } from "../core/model/types.ts";
+import type { BasemapLayerKey, CompiledNetwork, LineCategory, NetworkLine, PatternKey, ProjectedBasemap, ScenarioSource, TierKey, TimeMetric, VehicleKey } from "../core/model/types.ts";
+import { basemapLayerKeys, tierKeys, vehicleClasses } from "../core/model/types.ts";
 import { vehicleName } from "../core/render/legendModel.ts";
 import type { DisplayState } from "../core/render/scene.ts";
 import { colorModes, defaultLayerVisibility } from "../core/render/styles.ts";
 import type { ColorMode, ViewMode } from "../core/render/styles.ts";
-import { vehicleChoices } from "../core/scenarioResolver.ts";
-import type { DirectionMode, ScenarioAssignment, ScenarioState } from "../core/scenarioResolver.ts";
+import { assignmentLines, fitScenarioToData, scenarioChoices, vehicleChoices } from "../core/scenarioResolver.ts";
+import type { DirectionMode, ScenarioAssignment, ScenarioChoices, ScenarioState } from "../core/scenarioResolver.ts";
 import { fieldRow, h, segmented, selectBox } from "./dom.ts";
 
 export interface ControlsContext {
@@ -22,32 +22,31 @@ export interface ControlsContext {
 const layerMessages: Record<BasemapLayerKey, MessageKey> = { border: "layerBorder", regions: "layerRegions", districts: "layerDistricts", municipalities: "layerMunicipalities", rivers: "layerRivers", highways: "layerHighways" };
 const colorMessages: Record<ColorMode, MessageKey> = { classic: "colorClassic", category: "colorCategory", vehicle: "colorVehicle", efficiency: "colorEfficiency", electrification: "colorElectrification" };
 
-// Tiers present in the loaded network, all tiers when nothing is loaded
-function availableTiers(network: CompiledNetwork | null): TierKey[] {
-  const present = new Set(network?.lines.flatMap((line) => line.tiers) ?? []);
-  const tiers = tierKeys.filter((tier) => present.has(tier));
-  return tiers.length > 0 ? tiers : [...tierKeys];
-}
-
-// Vehicle input listing the baseline classes and, as a list when present, every other vehicle of the data by name
-function vehicleField(assignment: ScenarioAssignment, context: ControlsContext, onChange: (next: ScenarioAssignment) => void): HTMLElement {
-  const choices = vehicleChoices(context.network?.lines ?? []);
-  const options = choices.map((vehicle): [string, string] => [vehicle, vehicleName(vehicle, context.translator)]);
+// Vehicle input listing the vehicles with stored results: the baseline classes as buttons, as a list when other vehicles are present
+function vehicleField(assignment: ScenarioAssignment, choices: ScenarioChoices, context: ControlsContext, onChange: (next: ScenarioAssignment) => void): HTMLElement {
+  const withData = choices.vehicles.filter((choice) => choice.lineCount > 0).map((choice) => choice.key);
+  const vehicles = withData.length > 0 ? withData : vehicleChoices(context.network?.lines ?? []);
+  const options = vehicles.map((vehicle): [string, string] => [vehicle, vehicleName(vehicle, context.translator)]);
   const onPick = (value: string) => onChange({ ...assignment, vehicleClass: value as VehicleKey });
-  const control = choices.length > vehicleClasses.length ? selectBox(options, assignment.vehicleClass, onPick) : segmented(options, assignment.vehicleClass, onPick);
-  return fieldRow(context.translator.t("fieldVehicle"), control);
+  const isList = vehicles.length > vehicleClasses.length || vehicles.some((vehicle) => !(vehicleClasses as readonly string[]).includes(vehicle));
+  return fieldRow(context.translator.t("fieldVehicle"), isList ? selectBox(options, assignment.vehicleClass, onPick) : segmented(options, assignment.vehicleClass, onPick));
 }
 
-// Vehicle, pattern and tier inputs of one assignment, the classical simulation needs only the vehicle
-function assignmentFields(assignment: ScenarioAssignment, context: ControlsContext, isClassical: boolean, onChange: (next: ScenarioAssignment) => void): HTMLElement[] {
+// Vehicle, pattern and tier inputs of one assignment offering only what the stored results contain, the classical simulation needs only the vehicle
+function assignmentFields(assignment: ScenarioAssignment, lines: readonly NetworkLine[], context: ControlsContext, isClassical: boolean, onChange: (next: ScenarioAssignment) => void): HTMLElement[] {
   const t = context.translator.t;
-  const patternOptions = patternKeys.map((pattern): [string, string] => [pattern, t(`patternShort${pattern}` as MessageKey)]);
-  const tierOptions = availableTiers(context.network).map((tier): [string, string] => [tier, t(`tier${tier}` as MessageKey)]);
-  if (isClassical) return [vehicleField(assignment, context, onChange)];
+  const choices = scenarioChoices(lines, assignment, isClassical ? "classical" : "matrix");
+  const coverage = choices.dataLineCount > 0 && choices.lineCount < choices.dataLineCount ? h("p", { className: "kartoHint", text: t("scenarioCoverage", { count: choices.lineCount, total: choices.dataLineCount }) }) : null;
+  if (isClassical) return [vehicleField(assignment, choices, context, onChange), ...(coverage ? [coverage] : [])];
+  const patternOptions = choices.patterns.map((choice): [string, string] => [choice.key, t(`patternShort${choice.key}` as MessageKey)]);
+  const missingPatterns = new Map(choices.patterns.filter((choice) => choice.lineCount === 0).map((choice) => [choice.key, t("choiceNoData")]));
+  const tiers = choices.dataLineCount > 0 ? choices.tiers.filter((choice) => choice.lineCount > 0).map((choice) => choice.key) : [...tierKeys];
+  const tierOptions = tiers.map((tier): [string, string] => [tier, t(`tier${tier}` as MessageKey)]);
   return [
-    vehicleField(assignment, context, onChange),
-    fieldRow(t("fieldPattern"), segmented(patternOptions, assignment.pattern, (value) => onChange({ ...assignment, pattern: value as PatternKey }))),
+    vehicleField(assignment, choices, context, onChange),
+    fieldRow(t("fieldPattern"), segmented(patternOptions, assignment.pattern, (value) => onChange({ ...assignment, pattern: value as PatternKey }), choices.dataLineCount > 0 ? missingPatterns : new Map())),
     fieldRow(t("fieldTier"), selectBox(tierOptions, assignment.tier, (value) => onChange({ ...assignment, tier: value as TierKey }))),
+    ...(coverage ? [coverage] : []),
   ];
 }
 
@@ -63,6 +62,13 @@ export function buildControlsPanel(context: ControlsContext): HTMLElement {
   let scenario = context.scenario;
   let display = context.display;
   const emit = () => context.onChange(scenario, display);
+  const lines = context.network?.lines ?? [];
+  // A changed vehicle, pattern, tier or source moves the other inputs onto results the data has, and the inputs show the outcome
+  const changeScenario = (next: ScenarioState) => {
+    scenario = fitScenarioToData(next, lines, display.uncategorizedAs);
+    emit();
+    render();
+  };
   const render = () => {
     const t = context.translator.t;
     panel.innerHTML = "";
@@ -86,25 +92,17 @@ export function buildControlsPanel(context: ControlsContext): HTMLElement {
     panel.append(viewSection);
     const scenarioSection = h("div", { className: "kartoSection" }, [h("div", { className: "kartoSectionTitle", text: t("panelScenario") })]);
     const isClassical = scenario.source === "classical";
-    scenarioSection.append(fieldRow(t("fieldSource"), segmented([["matrix", t("sourceMatrix")], ["classical", t("sourceClassical")]], isClassical ? "classical" : "matrix", (value) => {
-      scenario = { ...scenario, source: value as ScenarioSource };
-      emit();
-      render();
-    })));
+    scenarioSection.append(fieldRow(t("fieldSource"), segmented([["matrix", t("sourceMatrix")], ["classical", t("sourceClassical")]], isClassical ? "classical" : "matrix", (value) => changeScenario({ ...scenario, source: value as ScenarioSource }))));
     if (isClassical) {
       const coverage = classicalCoverage(context.network);
       scenarioSection.append(h("p", { className: "kartoHint", text: t("sourceClassicalHint", coverage) }));
     }
-    scenarioSection.append(segmented([["uniform", t("scenarioUniform")], ["composite", t("scenarioComposite")]], scenario.mode, (value) => {
-      scenario = { ...scenario, mode: value as ScenarioState["mode"] };
-      emit();
-      render();
-    }));
+    scenarioSection.append(segmented([["uniform", t("scenarioUniform")], ["composite", t("scenarioComposite")]], scenario.mode, (value) => changeScenario({ ...scenario, mode: value as ScenarioState["mode"] })));
     if (scenario.mode === "uniform") {
-      scenarioSection.append(h("div", { className: "kartoGroup" }, [h("div", { className: "kartoGroupTitle", text: t("scenarioAll") }), ...assignmentFields(scenario.uniform, context, isClassical, (next) => { scenario = { ...scenario, uniform: next }; emit(); })]));
+      scenarioSection.append(h("div", { className: "kartoGroup" }, [h("div", { className: "kartoGroupTitle", text: t("scenarioAll") }), ...assignmentFields(scenario.uniform, lines, context, isClassical, (next) => changeScenario({ ...scenario, uniform: next }))]));
     } else {
-      scenarioSection.append(h("div", { className: "kartoGroup" }, [h("div", { className: "kartoGroupTitle", text: t("categoryNationalLines") }), ...assignmentFields(scenario.national, context, isClassical, (next) => { scenario = { ...scenario, national: next }; emit(); })]));
-      scenarioSection.append(h("div", { className: "kartoGroup" }, [h("div", { className: "kartoGroupTitle", text: t("categoryRegionalLines") }), ...assignmentFields(scenario.regional, context, isClassical, (next) => { scenario = { ...scenario, regional: next }; emit(); })]));
+      scenarioSection.append(h("div", { className: "kartoGroup" }, [h("div", { className: "kartoGroupTitle", text: t("categoryNationalLines") }), ...assignmentFields(scenario.national, assignmentLines(lines, "national", display.uncategorizedAs), context, isClassical, (next) => changeScenario({ ...scenario, national: next }))]));
+      scenarioSection.append(h("div", { className: "kartoGroup" }, [h("div", { className: "kartoGroupTitle", text: t("categoryRegionalLines") }), ...assignmentFields(scenario.regional, assignmentLines(lines, "regional", display.uncategorizedAs), context, isClassical, (next) => changeScenario({ ...scenario, regional: next }))]));
     }
     scenarioSection.append(fieldRow(t("fieldMetric"), segmented([["scheduled", t("metricScheduled")], ["raw", t("metricRaw")]], scenario.metric, (value) => { scenario = { ...scenario, metric: value as TimeMetric }; emit(); })));
     if (!isClassical) scenarioSection.append(fieldRow(t("fieldDirection"), selectBox([["forward", t("directionForward")], ["reverse", t("directionReverse")], ["both", t("directionBoth")]], scenario.direction, (value) => { scenario = { ...scenario, direction: value as DirectionMode }; emit(); })));

@@ -37,11 +37,13 @@ export function selectBox(options: Array<[string, string]>, value: string, onCha
   return select;
 }
 
-// Segmented toggle of mutually exclusive buttons
-export function segmented(options: Array<[string, string]>, value: string, onChange: (value: string) => void): HTMLDivElement {
+// Segmented toggle of mutually exclusive buttons, the disabled ones with an explaining title
+export function segmented(options: Array<[string, string]>, value: string, onChange: (value: string) => void, disabled: ReadonlyMap<string, string> = new Map()): HTMLDivElement {
   const container = h("div", { className: "kartoSegmented", attributes: { role: "radiogroup" } });
   for (const [optionValue, label] of options) {
-    const button = h("button", { className: optionValue === value ? "isActive" : "", text: label, attributes: { type: "button", role: "radio", "aria-checked": String(optionValue === value) } });
+    const reason = disabled.get(optionValue);
+    const button = h("button", { className: optionValue === value ? "isActive" : "", text: label, attributes: { type: "button", role: "radio", "aria-checked": String(optionValue === value), ...(reason ? { title: reason } : {}) } });
+    button.disabled = reason !== undefined;
     button.addEventListener("click", () => {
       for (const sibling of Array.from(container.children)) {
         sibling.classList.remove("isActive");

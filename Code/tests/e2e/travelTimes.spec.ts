@@ -1,4 +1,4 @@
-// End to end tests of the COYPU travel times: MM:SS labels on the rounding step, the travel times tab, the classical simulation, highest speeds, the country view and basemap layers
+// End to end tests of the COYPU travel times: MM:SS labels on the rounding step, the travel times tab, the classical simulation, highest speeds, the travel time between two stations, the country view and basemap layers
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
@@ -110,11 +110,45 @@ test("shows the highest simulated speed of a section in the inspection card", as
     return page.locator(".kartoHover.isVisible");
   };
   await expect(page.locator(".kartoOverlay text", { hasText: "03:30" })).toHaveCount(1, { timeout: 10000 });
-  await expect(await hoverLabel("03:30")).toContainText("Max. dosažená rychlostnení v souboru COYPU");
+  await expect(await hoverLabel("03:30")).toContainText("Max. dosažená rychlost145 km/h");
   await page.getByRole("radio", { name: "Klasická simulace", exact: true }).click();
   await page.getByRole("radio", { name: "Teoretická (T_raw-th)", exact: true }).click();
   await expect(page.locator(".kartoOverlay text", { hasText: "03:52" })).toHaveCount(1, { timeout: 10000 });
   const card = await hoverLabel("03:52");
   await expect(card).toContainText("Úžice → Chvatěruby");
   await expect(card).toContainText("Max. dosažená rychlost111 km/h");
+});
+
+test("finds the travel time between two stations typed or picked on the map", async ({ page }) => {
+  await openStudio(page);
+  await page.getByRole("button", { name: "Jízdní doba mezi stanicemi" }).click();
+  const panel = page.locator(".kartoRoute");
+  await expect(panel).toContainText("Klikněte v mapě");
+  const pick = async (field: "from" | "to", name: string) => {
+    await page.locator(`input[data-route=${field}]`).fill(name);
+    await page.locator(`input[data-route=${field}]`).dispatchEvent("change");
+  };
+  await pick("from", "Neratovice");
+  await pick("to", "Kralupy nad Vltavou");
+  await expect(panel.locator(".kartoRouteTime")).toHaveText("18:00");
+  await expect(panel.locator(".kartoRouteRides li")).toHaveCount(1);
+  await expect(panel.locator(".kartoRouteRides")).toContainText("092");
+  await expect(panel.locator(".kartoRouteRides")).toContainText("max. 145 km/h");
+  await page.getByRole("button", { name: "Prohodit stanice" }).click();
+  await expect(page.locator("input[data-route=from]")).toHaveValue("Kralupy nad Vltavou");
+  await expect(panel.locator(".kartoRouteTime")).toHaveText("18:00");
+  await page.getByRole("radio", { name: "Teoretická (T_raw-th)", exact: true }).click();
+  await expect(panel.locator(".kartoRouteMetric")).toContainText("T_raw-th");
+  await pick("to", "Nonexistent");
+  await expect(panel).toContainText("se nepodařilo najít");
+  await pick("from", "");
+  await pick("to", "");
+  const marker = page.locator('circle[data-station="st:prahaHlN"]');
+  const box = await marker.boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.click((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2);
+  await expect(page.locator("input[data-route=from]")).toHaveValue("Praha hl. n.");
+  await page.locator(".kartoMap").focus();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
 });

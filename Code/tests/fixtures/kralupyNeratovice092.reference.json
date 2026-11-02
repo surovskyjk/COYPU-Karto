@@ -28,11 +28,11 @@
    ],
    "isRelaxed": true,
    "maxSpeeds": [
-    null,
-    null,
-    null,
-    null,
-    null
+    "120",
+    "94",
+    "120",
+    "100",
+    "92"
    ]
   },
   {
@@ -62,11 +62,11 @@
    ],
    "isRelaxed": true,
    "maxSpeeds": [
-    null,
-    null,
-    null,
-    null,
-    null
+    "143",
+    "101",
+    "140",
+    "104",
+    "95"
    ]
   },
   {
@@ -96,11 +96,11 @@
    ],
    "isRelaxed": true,
    "maxSpeeds": [
-    null,
-    null,
-    null,
-    null,
-    null
+    "144",
+    "102",
+    "143",
+    "101",
+    "92"
    ]
   },
   {
@@ -130,11 +130,11 @@
    ],
    "isRelaxed": true,
    "maxSpeeds": [
-    null,
-    null,
-    null,
-    null,
-    null
+    "96",
+    "100",
+    "120",
+    "93",
+    "120"
    ]
   },
   {
@@ -164,11 +164,11 @@
    ],
    "isRelaxed": true,
    "maxSpeeds": [
-    null,
-    null,
-    null,
-    null,
-    null
+    "104",
+    "105",
+    "141",
+    "99",
+    "141"
    ]
   },
   {
@@ -198,11 +198,11 @@
    ],
    "isRelaxed": true,
    "maxSpeeds": [
-    null,
-    null,
-    null,
-    null,
-    null
+    "104",
+    "102",
+    "144",
+    "100",
+    "142"
    ]
   },
   {
@@ -232,11 +232,11 @@
    ],
    "isRelaxed": true,
    "maxSpeeds": [
-    null,
-    null,
-    null,
-    null,
-    null
+    "120",
+    "94",
+    "120",
+    "105",
+    "93"
    ]
   },
   {
@@ -266,11 +266,11 @@
    ],
    "isRelaxed": false,
    "maxSpeeds": [
-    null,
-    null,
-    null,
-    null,
-    null
+    "145",
+    "101",
+    "140",
+    "109",
+    "97"
    ]
   },
   {
@@ -300,11 +300,11 @@
    ],
    "isRelaxed": false,
    "maxSpeeds": [
-    null,
-    null,
-    null,
-    null,
-    null
+    "146",
+    "102",
+    "143",
+    "107",
+    "94"
    ]
   },
   {
@@ -334,11 +334,11 @@
    ],
    "isRelaxed": true,
    "maxSpeeds": [
-    null,
-    null,
-    null,
-    null,
-    null
+    "98",
+    "105",
+    "120",
+    "93",
+    "120"
    ]
   },
   {
@@ -368,11 +368,11 @@
    ],
    "isRelaxed": true,
    "maxSpeeds": [
-    null,
-    null,
-    null,
-    null,
-    null
+    "105",
+    "110",
+    "141",
+    "99",
+    "142"
    ]
   },
   {
@@ -402,11 +402,11 @@
    ],
    "isRelaxed": false,
    "maxSpeeds": [
-    null,
-    null,
-    null,
-    null,
-    null
+    "106",
+    "107",
+    "144",
+    "100",
+    "143"
    ]
   },
   {
@@ -436,11 +436,11 @@
    ],
    "isRelaxed": true,
    "maxSpeeds": [
-    null,
-    null,
-    null,
-    null,
-    null
+    "120",
+    "94",
+    "120",
+    "107",
+    "93"
    ]
   },
   {
@@ -470,11 +470,11 @@
    ],
    "isRelaxed": true,
    "maxSpeeds": [
-    null,
-    null,
-    null,
-    null,
-    null
+    "145",
+    "101",
+    "140",
+    "111",
+    "97"
    ]
   },
   {
@@ -504,11 +504,11 @@
    ],
    "isRelaxed": false,
    "maxSpeeds": [
-    null,
-    null,
-    null,
-    null,
-    null
+    "146",
+    "102",
+    "143",
+    "108",
+    "94"
    ]
   },
   {
@@ -538,11 +538,11 @@
    ],
    "isRelaxed": true,
    "maxSpeeds": [
-    null,
-    null,
-    null,
-    null,
-    null
+    "98",
+    "107",
+    "120",
+    "93",
+    "120"
    ]
   },
   {
@@ -572,11 +572,11 @@
    ],
    "isRelaxed": true,
    "maxSpeeds": [
-    null,
-    null,
-    null,
-    null,
-    null
+    "105",
+    "112",
+    "141",
+    "99",
+    "142"
    ]
   },
   {
@@ -606,11 +606,11 @@
    ],
    "isRelaxed": false,
    "maxSpeeds": [
-    null,
-    null,
-    null,
-    null,
-    null
+    "106",
+    "109",
+    "144",
+    "100",
+    "143"
    ]
   },
   {
@@ -697,8 +697,8 @@
    ],
    "isRelaxed": false,
    "maxSpeeds": [
-    null,
-    null
+    "120",
+    "120"
    ]
   },
   {
@@ -719,8 +719,8 @@
    ],
    "isRelaxed": false,
    "maxSpeeds": [
-    null,
-    null
+    "143",
+    "152"
    ]
   },
   {
@@ -741,8 +741,8 @@
    ],
    "isRelaxed": false,
    "maxSpeeds": [
-    null,
-    null
+    "144",
+    "152"
    ]
   },
   {
@@ -763,8 +763,8 @@
    ],
    "isRelaxed": false,
    "maxSpeeds": [
-    null,
-    null
+    "120",
+    "120"
    ]
   },
   {
@@ -785,8 +785,8 @@
    ],
    "isRelaxed": false,
    "maxSpeeds": [
-    null,
-    null
+    "152",
+    "141"
    ]
   },
   {
@@ -807,8 +807,8 @@
    ],
    "isRelaxed": false,
    "maxSpeeds": [
-    null,
-    null
+    "153",
+    "142"
    ]
   },
   {
@@ -829,8 +829,8 @@
    ],
    "isRelaxed": false,
    "maxSpeeds": [
-    null,
-    null
+    "120",
+    "120"
    ]
   },
   {
@@ -851,8 +851,8 @@
    ],
    "isRelaxed": false,
    "maxSpeeds": [
-    null,
-    null
+    "145",
+    "152"
    ]
   },
   {
@@ -873,8 +873,8 @@
    ],
    "isRelaxed": false,
    "maxSpeeds": [
-    null,
-    null
+    "146",
+    "152"
    ]
   },
   {
@@ -895,8 +895,8 @@
    ],
    "isRelaxed": false,
    "maxSpeeds": [
-    null,
-    null
+    "120",
+    "120"
    ]
   },
   {
@@ -917,8 +917,8 @@
    ],
    "isRelaxed": false,
    "maxSpeeds": [
-    null,
-    null
+    "152",
+    "142"
    ]
   },
   {
@@ -939,8 +939,8 @@
    ],
    "isRelaxed": false,
    "maxSpeeds": [
-    null,
-    null
+    "153",
+    "143"
    ]
   },
   {
@@ -961,8 +961,8 @@
    ],
    "isRelaxed": false,
    "maxSpeeds": [
-    null,
-    null
+    "120",
+    "120"
    ]
   },
   {
@@ -983,8 +983,8 @@
    ],
    "isRelaxed": false,
    "maxSpeeds": [
-    null,
-    null
+    "145",
+    "152"
    ]
   },
   {
@@ -1005,8 +1005,8 @@
    ],
    "isRelaxed": false,
    "maxSpeeds": [
-    null,
-    null
+    "146",
+    "152"
    ]
   },
   {
@@ -1027,8 +1027,8 @@
    ],
    "isRelaxed": false,
    "maxSpeeds": [
-    null,
-    null
+    "120",
+    "120"
    ]
   },
   {
@@ -1049,8 +1049,8 @@
    ],
    "isRelaxed": false,
    "maxSpeeds": [
-    null,
-    null
+    "152",
+    "142"
    ]
   },
   {
@@ -1071,8 +1071,8 @@
    ],
    "isRelaxed": false,
    "maxSpeeds": [
-    null,
-    null
+    "153",
+    "143"
    ]
   },
   {
@@ -1155,7 +1155,7 @@
    "scheduledDwells": [],
    "isRelaxed": false,
    "maxSpeeds": [
-    null
+    "120"
    ]
   },
   {
@@ -1172,7 +1172,7 @@
    "scheduledDwells": [],
    "isRelaxed": false,
    "maxSpeeds": [
-    null
+    "160"
    ]
   },
   {
@@ -1189,7 +1189,7 @@
    "scheduledDwells": [],
    "isRelaxed": false,
    "maxSpeeds": [
-    null
+    "160"
    ]
   },
   {
@@ -1206,7 +1206,7 @@
    "scheduledDwells": [],
    "isRelaxed": false,
    "maxSpeeds": [
-    null
+    "120"
    ]
   },
   {
@@ -1223,7 +1223,7 @@
    "scheduledDwells": [],
    "isRelaxed": false,
    "maxSpeeds": [
-    null
+    "160"
    ]
   },
   {
@@ -1240,7 +1240,7 @@
    "scheduledDwells": [],
    "isRelaxed": false,
    "maxSpeeds": [
-    null
+    "160"
    ]
   },
   {
@@ -1257,7 +1257,7 @@
    "scheduledDwells": [],
    "isRelaxed": false,
    "maxSpeeds": [
-    null
+    "120"
    ]
   },
   {
@@ -1274,7 +1274,7 @@
    "scheduledDwells": [],
    "isRelaxed": false,
    "maxSpeeds": [
-    null
+    "160"
    ]
   },
   {
@@ -1291,7 +1291,7 @@
    "scheduledDwells": [],
    "isRelaxed": false,
    "maxSpeeds": [
-    null
+    "160"
    ]
   },
   {
@@ -1308,7 +1308,7 @@
    "scheduledDwells": [],
    "isRelaxed": false,
    "maxSpeeds": [
-    null
+    "120"
    ]
   },
   {
@@ -1325,7 +1325,7 @@
    "scheduledDwells": [],
    "isRelaxed": false,
    "maxSpeeds": [
-    null
+    "160"
    ]
   },
   {
@@ -1342,7 +1342,7 @@
    "scheduledDwells": [],
    "isRelaxed": false,
    "maxSpeeds": [
-    null
+    "160"
    ]
   },
   {
@@ -1359,7 +1359,7 @@
    "scheduledDwells": [],
    "isRelaxed": false,
    "maxSpeeds": [
-    null
+    "120"
    ]
   },
   {
@@ -1376,7 +1376,7 @@
    "scheduledDwells": [],
    "isRelaxed": false,
    "maxSpeeds": [
-    null
+    "160"
    ]
   },
   {
@@ -1393,7 +1393,7 @@
    "scheduledDwells": [],
    "isRelaxed": false,
    "maxSpeeds": [
-    null
+    "160"
    ]
   },
   {
@@ -1410,7 +1410,7 @@
    "scheduledDwells": [],
    "isRelaxed": false,
    "maxSpeeds": [
-    null
+    "120"
    ]
   },
   {
@@ -1427,7 +1427,7 @@
    "scheduledDwells": [],
    "isRelaxed": false,
    "maxSpeeds": [
-    null
+    "160"
    ]
   },
   {
@@ -1444,7 +1444,7 @@
    "scheduledDwells": [],
    "isRelaxed": false,
    "maxSpeeds": [
-    null
+    "160"
    ]
   },
   {

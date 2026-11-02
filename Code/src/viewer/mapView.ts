@@ -1,21 +1,26 @@
-// Interactive map: canvas geometry, SVG labels placed after gestures, pan, zoom, pinch, keyboard and hover inspection
+// Interactive map: canvas geometry, SVG labels placed after gestures, pan, zoom, pinch, keyboard, hover inspection and the travel time tool
 import type { Translator } from "../core/i18n/i18n.ts";
 import { layoutLabels } from "../core/labels/layout.ts";
 import type { LabelLayout } from "../core/labels/layout.ts";
 import { CachedTextMeasurer } from "../core/labels/textMeasure.ts";
 import type { Bbox, CompiledNetwork, ProjectedBasemap } from "../core/model/types.ts";
-import { buildScene } from "../core/render/scene.ts";
+import { sliceByKm } from "../core/geometry/polyline.ts";
+import { buildScene, geometryAt } from "../core/render/scene.ts";
 import type { DisplayState, Scene } from "../core/render/scene.ts";
 import { arrowSvg, labelsSvg, markersSvg, svgStyleRules } from "../core/render/svgPainter.ts";
 import { palette } from "../core/render/styles.ts";
-import { convergenceAt, defaultLodThresholds, fitView, lodForScale, scaleDenominator, screenToWorld, screenUnitsPerMm, trueScaleDenominator } from "../core/render/view.ts";
+import { convergenceAt, defaultLodThresholds, fitView, lodForScale, scaleDenominator, screenToWorld, screenUnitsPerMm, trueScaleDenominator, worldToScreen } from "../core/render/view.ts";
 import type { LodThresholds, ViewState } from "../core/render/view.ts";
+import { resolveLines } from "../core/scenarioResolver.ts";
 import type { ScenarioState } from "../core/scenarioResolver.ts";
+import { findStationRoute } from "../core/stationRoute.ts";
+import type { RouteResult } from "../core/stationRoute.ts";
 import type { TimedSegment } from "../core/travelTimes.ts";
 import { paintScene } from "./canvasPainter.ts";
 import { h } from "./dom.ts";
 import { DomTextMeasurer } from "./domMeasurer.ts";
 import { lineCard, segmentCard, stationCard } from "./hoverCard.ts";
+import { RoutePanel } from "./routePanel.ts";
 
 export interface MapViewOptions {
   translator: Translator;
@@ -83,6 +88,10 @@ export class MapView {
   private autoFitBbox: Bbox | null = null;
   private readonly sceneListeners: Array<(scene: Scene) => void> = [];
   private readonly resizeObserver: ResizeObserver;
+  private readonly routePanel: RoutePanel;
+  private readonly routeButton: HTMLButtonElement;
+  private route: { fromId: string | null; toId: string | null; result: RouteResult | null } = { fromId: null, toId: null, result: null };
+  private pressPoint: { x: number; y: number } | null = null;
 
   constructor(container: HTMLElement, options: MapViewOptions) {
     this.translator = options.translator;
@@ -102,7 +111,10 @@ export class MapView {
       h("button", { text: "⤢", attributes: { type: "button", title: this.translator.t("zoomFit"), "aria-label": this.translator.t("zoomFit") }, onClick: () => this.fitAll() }),
       h("button", { className: "kartoZoomCountry", text: "CZ", attributes: { type: "button", title: this.translator.t("zoomCountry"), "aria-label": this.translator.t("zoomCountry") }, onClick: () => this.fitCountry() }),
     ]);
-    this.root = h("div", { className: "kartoMap", attributes: { tabindex: "0", role: "application", "aria-label": this.translator.t("appSubtitle") } }, [this.canvas, this.overlay as unknown as Node, this.emptyNotice, zoomControls, this.northArrow, this.scaleBar, this.lodBadge, this.hoverCard]);
+    this.routeButton = h("button", { className: "kartoZoomRoute", text: "A–B", attributes: { type: "button", title: this.translator.t("routeTool"), "aria-label": this.translator.t("routeTool"), "aria-pressed": "false" }, onClick: () => this.toggleRoute() });
+    zoomControls.append(this.routeButton);
+    this.routePanel = new RoutePanel(this.translator, (fromId, toId) => this.setRoute(fromId, toId), () => this.toggleRoute(false));
+    this.root = h("div", { className: "kartoMap", attributes: { tabindex: "0", role: "application", "aria-label": this.translator.t("appSubtitle") } }, [this.canvas, this.overlay as unknown as Node, this.emptyNotice, zoomControls, this.northArrow, this.scaleBar, this.lodBadge, this.routePanel.root, this.hoverCard]);
     container.append(this.root);
     this.measurer = new CachedTextMeasurer(new DomTextMeasurer(options.styleHost, svgStyleRules()));
     this.bindEvents();
@@ -124,6 +136,10 @@ export class MapView {
     this.dataVersion += 1;
     this.emptyNotice.hidden = network.lines.length > 0;
     this.previousPlacement.clear();
+    this.routePanel.setNetwork(network);
+    const stationIds = new Set(network.stations.map((station) => station.stationId));
+    this.route = { ...this.route, fromId: this.route.fromId && stationIds.has(this.route.fromId) ? this.route.fromId : null, toId: this.route.toId && stationIds.has(this.route.toId) ? this.route.toId : null };
+    this.updateRoute();
     if (shouldFit || this.view.width <= 1) this.fitAll();
     else this.invalidate(true);
   }
@@ -133,7 +149,88 @@ export class MapView {
     this.scenario = scenario;
     this.display = display;
     this.stateVersion += 1;
+    this.updateRoute();
     this.invalidate(true);
+  }
+
+  // Open or close the travel time tool, closing forgets the picked stations
+  toggleRoute(isOpen = this.routePanel.root.hidden): void {
+    this.routePanel.root.hidden = !isOpen;
+    this.routeButton.classList.toggle("isActive", isOpen);
+    this.routeButton.setAttribute("aria-pressed", String(isOpen));
+    this.root.classList.toggle("isRouting", isOpen);
+    if (!isOpen) this.route = { fromId: null, toId: null, result: null };
+    this.updateRoute();
+    this.invalidate(true);
+  }
+
+  // Pick the two stations of the travel time tool, opening it when needed
+  setRoute(fromId: string | null, toId: string | null): void {
+    if (this.routePanel.root.hidden) this.toggleRoute(true);
+    this.route = { fromId, toId, result: null };
+    this.updateRoute();
+    this.invalidate(true);
+  }
+
+  // Fastest connection between the picked stations with the stored results of the current scenario in both directions
+  private updateRoute(): void {
+    const { fromId, toId } = this.route;
+    const network = this.network;
+    const canRoute = !this.routePanel.root.hidden && network && this.scenario && this.display && fromId && toId;
+    const result = canRoute ? findStationRoute(resolveLines(network.lines, { ...this.scenario as ScenarioState, direction: "both" }, (this.display as DisplayState).uncategorizedAs), fromId, toId, (this.scenario as ScenarioState).metric) : null;
+    this.route = { fromId, toId, result };
+    this.routePanel.show(fromId, toId, result, this.scenario?.metric ?? "scheduled");
+  }
+
+  // Station picked on the map: the start, then the destination, then a new start
+  private pickStation(stationId: string): void {
+    const { fromId, toId } = this.route;
+    if (!fromId) this.setRoute(stationId, toId);
+    else if (!toId) this.setRoute(fromId, stationId);
+    else this.setRoute(stationId, null);
+  }
+
+  // Highlight of the connection on its lines and the markers of both picked stations
+  private paintRoute(context: CanvasRenderingContext2D, scene: Scene): void {
+    if (this.routePanel.root.hidden || !this.network) return;
+    const result = this.route.result;
+    context.save();
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    if (result?.kind === "route") {
+      for (const ride of result.route.rides) {
+        const part = sliceByKm(geometryAt(ride.line, scene.lod), Math.min(ride.fromKm, ride.toKm), Math.max(ride.fromKm, ride.toKm));
+        context.beginPath();
+        part.xs.forEach((x, index) => {
+          const [sx, sy] = worldToScreen(this.view, x, part.ys[index] as number);
+          if (index === 0) context.moveTo(sx, sy);
+          else context.lineTo(sx, sy);
+        });
+        context.globalAlpha = 0.5;
+        context.strokeStyle = palette.highlight;
+        context.lineWidth = 10;
+        context.stroke();
+      }
+    }
+    context.globalAlpha = 1;
+    for (const [letter, stationId] of [["A", this.route.fromId], ["B", this.route.toId]] as Array<[string, string | null]>) {
+      const station = stationId ? this.network.stations.find((candidate) => candidate.stationId === stationId) : undefined;
+      if (!station) continue;
+      const [sx, sy] = worldToScreen(this.view, station.x, station.y);
+      context.beginPath();
+      context.arc(sx, sy - 16, 9, 0, Math.PI * 2);
+      context.fillStyle = palette.highlight;
+      context.fill();
+      context.lineWidth = 1.5;
+      context.strokeStyle = palette.ink;
+      context.stroke();
+      context.fillStyle = palette.ink;
+      context.font = "700 11px sans-serif";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText(letter, sx, sy - 15.5);
+    }
+    context.restore();
   }
 
   // Switch the interface language
@@ -282,6 +379,7 @@ export class MapView {
       return;
     }
     paintScene(context, scene, this.view);
+    this.paintRoute(context, scene);
     this.updateOverlayTransform();
     this.updateHud(scene);
   }
@@ -306,7 +404,12 @@ export class MapView {
       return;
     }
     const frame = { x0: 2, y0: 2, x1: this.view.width - 2, y1: this.view.height - 2 };
-    const furniture = [{ x0: this.view.width - 46, y0: 0, x1: this.view.width, y1: 190 }, { x0: 0, y0: this.view.height - 34, x1: 230, y1: this.view.height }];
+    const furniture = [{ x0: this.view.width - 46, y0: 0, x1: this.view.width, y1: 224 }, { x0: 0, y0: this.view.height - 34, x1: 230, y1: this.view.height }];
+    if (!this.routePanel.root.hidden) {
+      const mapBox = this.root.getBoundingClientRect();
+      const panelBox = this.routePanel.root.getBoundingClientRect();
+      furniture.push({ x0: panelBox.left - mapBox.left - 4, y0: panelBox.top - mapBox.top - 4, x1: panelBox.right - mapBox.left + 4, y1: panelBox.bottom - mapBox.top + 4 });
+    }
     this.layout = layoutLabels(scene, this.view, this.measurer, { frame, furniture, previous: this.previousPlacement, allowLeaders: false, repairPasses: 1, directionMode: this.scenario?.direction ?? "forward" });
     this.previousPlacement = new Map(this.layout.texts.map((text) => [text.key, text.candidateIndex]));
     this.overlay.innerHTML = `<style>${svgStyleRules()}</style>${markersSvg(this.layout)}${labelsSvg(this.layout)}`;
@@ -406,6 +509,7 @@ export class MapView {
       if ((event.target as HTMLElement).closest("button")) return;
       this.root.setPointerCapture(event.pointerId);
       this.pointers.set(event.pointerId, local(event));
+      this.pressPoint = this.pointers.size === 1 ? local(event) : null;
       this.hoverCard.classList.remove("isVisible");
       if (this.pointers.size === 1) {
         const point = local(event);
@@ -443,6 +547,13 @@ export class MapView {
       }
     });
     const release = (event: PointerEvent) => {
+      const point = local(event);
+      const isClick = event.type === "pointerup" && this.pointers.size === 1 && this.pressPoint !== null && Math.hypot(point.x - this.pressPoint.x, point.y - this.pressPoint.y) < 5;
+      this.pressPoint = null;
+      if (isClick && !this.routePanel.root.hidden) {
+        const target = this.hitTest(point.x, point.y);
+        if (target?.kind === "station") this.pickStation(target.stationId);
+      }
       this.pointers.delete(event.pointerId);
       if (this.pointers.size < 2) this.pinchStart = null;
       if (this.pointers.size === 0) {
@@ -471,7 +582,7 @@ export class MapView {
         ["+", () => this.zoomBy(1.5)], ["=", () => this.zoomBy(1.5)], ["-", () => this.zoomBy(1 / 1.5)],
         ["ArrowLeft", () => { this.autoFitBbox = null; this.view.centerX -= step; this.invalidate(false); }], ["ArrowRight", () => { this.autoFitBbox = null; this.view.centerX += step; this.invalidate(false); }],
         ["ArrowUp", () => { this.autoFitBbox = null; this.view.centerY += step; this.invalidate(false); }], ["ArrowDown", () => { this.autoFitBbox = null; this.view.centerY -= step; this.invalidate(false); }],
-        ["0", () => this.fitAll()], ["9", () => this.fitCountry()],
+        ["0", () => this.fitAll()], ["9", () => this.fitCountry()], ["Escape", () => this.toggleRoute(false)],
       ]).get(event.key);
       if (handled) {
         event.preventDefault();

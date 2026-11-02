@@ -7,6 +7,7 @@ import type { Bbox, ProjectedBasemap } from "../core/model/types.ts";
 import { buildLegend } from "../core/render/legendModel.ts";
 import type { DisplayState, Scene } from "../core/render/scene.ts";
 import type { LodThresholds } from "../core/render/view.ts";
+import { fitScenarioToData } from "../core/scenarioResolver.ts";
 import type { ScenarioState } from "../core/scenarioResolver.ts";
 import { buildSearchIndex } from "../core/search.ts";
 import { buildControlsPanel } from "../viewer/controlsPanel.ts";
@@ -92,8 +93,8 @@ export async function mount(instanceId: string): Promise<void> {
     const basemap: ProjectedBasemap = decodeBasemap(JSON.parse(await inflateBase64(data.basemap)) as EncodedBasemap, network.crs.code);
     await preloadFonts();
     const translator = createTranslator(payload.language);
-    let scenario = payload.scenario;
     let display = payload.display;
+    let scenario = fitScenarioToData(payload.scenario, network.lines, display.uncategorizedAs);
     const root = h("div", { className: "kartoEmbed" });
     const mapHost = h("div", { className: "kartoEmbedMap" });
     const side = h("div", { className: "kartoEmbedSide" });
