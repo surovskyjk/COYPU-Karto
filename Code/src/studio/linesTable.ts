@@ -1,9 +1,8 @@
 // Lines table of the studio: every data file with its dataset summary, file dates and the editable Karto line attributes
 import type { MessageKey, Translator } from "../core/i18n/i18n.ts";
-import type { CompiledNetwork, FileReport, FileStatus, LineAttributes, LineCategory, NetworkLine, PatternKey, ScenarioSource, VehicleKey } from "../core/model/types.ts";
-import { patternKeys } from "../core/model/types.ts";
+import type { CompiledNetwork, FileReport, FileStatus, LineAttributes, LineCategory, NetworkLine, PatternKey, ScenarioSource, TierKey, VehicleKey } from "../core/model/types.ts";
 import { vehicleName } from "../core/render/legendModel.ts";
-import { assignmentForLine, vehicleChoices, vehicleMatches } from "../core/scenarioResolver.ts";
+import { assignmentForLine, fitAssignment, scenarioChoices } from "../core/scenarioResolver.ts";
 import type { ScenarioState } from "../core/scenarioResolver.ts";
 import { compareNatural } from "../core/text.ts";
 import { h, selectBox } from "../viewer/dom.ts";
@@ -223,25 +222,29 @@ export class LinesTable {
     return input;
   }
 
-  // Per-line scenario override select: any vehicle with a stopping pattern from the matrix, or the classical simulation of a vehicle
+  // Per-line scenario override select: the vehicles and stopping patterns this line has results for, with the tier the line has nearest to the current one, or the classical simulation of a vehicle
   private overrideSelect(line: NetworkLine): HTMLSelectElement {
     const translator = this.context.translator;
     const t = translator.t;
     const scenario = this.context.scenario;
-    const vehicles = vehicleChoices(this.context.network.lines);
+    const base = assignmentForLine({ ...scenario, lineOverrides: {} }, line, this.context.uncategorizedAs);
+    const tierShort = (tier: TierKey) => t(`tier${tier}` as MessageKey).split(" ")[0] ?? tier;
     const options: Array<[string, string]> = [["", t("dataOverrideNone")]];
-    for (const vehicle of vehicles) for (const pattern of patternKeys) options.push([JSON.stringify(["matrix", vehicle, pattern]), `${vehicleName(vehicle, translator)} · ${pattern}`]);
-    for (const vehicle of vehicles) {
-      if (line.scenarios.some((candidate) => candidate.source === "classical" && vehicleMatches(candidate, vehicle))) options.push([JSON.stringify(["classical", vehicle]), `${vehicleName(vehicle, translator)} · ${t("sourceClassicalShort")}`]);
+    for (const vehicle of scenarioChoices([line], base, "matrix").vehicles.filter((choice) => choice.lineCount > 0)) {
+      for (const pattern of scenarioChoices([line], { ...base, vehicleClass: vehicle.key }, "matrix").patterns.filter((choice) => choice.lineCount > 0)) {
+        const fitted = fitAssignment([line], { ...base, vehicleClass: vehicle.key, pattern: pattern.key }, "matrix");
+        options.push([JSON.stringify(["matrix", vehicle.key, pattern.key, fitted.tier]), [vehicleName(vehicle.key, translator), pattern.key, ...(fitted.tier === base.tier ? [] : [tierShort(fitted.tier)])].join(" · ")]);
+      }
     }
+    for (const vehicle of scenarioChoices([line], base, "classical").vehicles.filter((choice) => choice.lineCount > 0)) options.push([JSON.stringify(["classical", vehicle.key]), `${vehicleName(vehicle.key, translator)} · ${t("sourceClassicalShort")}`]);
     const current = scenario.lineOverrides[line.lineId];
-    const currentValue = !current ? "" : current.source === "classical" ? JSON.stringify(["classical", current.vehicleClass]) : JSON.stringify(["matrix", current.vehicleClass, current.pattern]);
+    const currentValue = !current ? "" : current.source === "classical" ? JSON.stringify(["classical", current.vehicleClass]) : JSON.stringify(["matrix", current.vehicleClass, current.pattern, current.tier]);
+    if (current && !options.some(([value]) => value === currentValue)) options.push([currentValue, [vehicleName(current.vehicleClass, translator), current.source === "classical" ? t("sourceClassicalShort") : current.pattern, ...(current.source === "classical" ? [] : [tierShort(current.tier)])].join(" · ")]);
     const select = selectBox(options, currentValue, (value) => {
       const overrides = { ...this.context.scenario.lineOverrides };
       if (value) {
-        const [source, vehicleClass, pattern] = JSON.parse(value) as [ScenarioSource, VehicleKey, PatternKey | undefined];
-        const base = assignmentForLine({ ...this.context.scenario, lineOverrides: {} }, line, this.context.uncategorizedAs);
-        overrides[line.lineId] = { vehicleClass, pattern: pattern ?? base.pattern, tier: base.tier, source };
+        const [source, vehicleClass, pattern, tier] = JSON.parse(value) as [ScenarioSource, VehicleKey, PatternKey | undefined, TierKey | undefined];
+        overrides[line.lineId] = { vehicleClass, pattern: pattern ?? base.pattern, tier: tier ?? base.tier, source };
       } else {
         delete overrides[line.lineId];
       }

@@ -1,4 +1,4 @@
-// End to end tests of the studio: map, LOD, hover inspector, search, metric toggle, composite view and lines overview
+// End to end tests of the studio: map, LOD, hover inspector, search, metric toggle, composite view, choices limited to the data and lines overview
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { startHost } from "./hostProcess.ts";
@@ -68,4 +68,17 @@ test("lists every data file with its state", async ({ page }) => {
   await page.click(".studioTab >> text=Tratě");
   await expect(page.locator(".studioTable tbody tr")).toHaveCount(20);
   await expect(page.locator(".studioState.isOk").first()).toContainText("v pořádku");
+});
+
+test("offers only the vehicles, stopping patterns and speed profiles the data contains", async ({ page }) => {
+  await openStudio(page);
+  const side = page.locator(".studioSide");
+  const tierSelect = side.getByLabel("Rychlostní profil");
+  const tiers = await tierSelect.locator("option").evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
+  expect(tiers).toContain("150");
+  expect(tiers).not.toContain("K");
+  await expect(side.locator(".kartoHint", { hasText: "Výsledky pro tuto volbu" })).toHaveCount(0);
+  await side.getByRole("radio", { name: "Expres 230", exact: true }).click();
+  await side.getByRole("radio", { name: "Sp", exact: true }).click();
+  await expect(side.locator(".kartoHint", { hasText: /Výsledky pro tuto volbu má \d+ z 20 tratí s daty/ })).toBeVisible();
 });

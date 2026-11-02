@@ -40,14 +40,17 @@ describe("scenario matrix parity", () => {
     }
   });
 
-  it("keeps the once rounded origin to destination time COYPU stored in the dataset unless a leg would fall below its raw time", async () => {
+  it("reproduces the scheduled values and highest speeds COYPU stored in the dataset", async () => {
     const result = await readCoypuArchive(fixturePath);
     if (result.kind !== "ok") throw new Error("fixture unreadable");
+    const tenths = (value: number | null | undefined) => (value === null || value === undefined ? null : Math.round(value * 10) / 10);
     for (const stored of result.dataset.travelTimes.scenarios.filter((scenario) => scenario.status === "ok")) {
       const scenario = source.scenarios.find((candidate) => candidate.source === "matrix" && candidate.tier === stored.profileKey && candidate.vehicleIndex === stored.vehicleIndex && candidate.pattern === stored.patternKey && candidate.direction === stored.direction) as TravelScenario;
-      const scheduledS = Math.round((scenario.scheduledOriginDestS ?? 0) * 10) / 10;
-      if (scenario.isLegRoundingRelaxed) expect(scheduledS).toBeGreaterThan(stored.scheduledOriginDestS ?? 0);
-      else expect(scheduledS).toBe(stored.scheduledOriginDestS);
+      expect(tenths(scenario.scheduledOriginDestS)).toBe(stored.scheduledOriginDestS);
+      expect(scenario.isLegRoundingRelaxed).toBe(stored.isLegRoundingRelaxed ?? false);
+      expect(scenario.legs.map((leg) => tenths(leg.scheduledRunS))).toEqual(stored.sections.map((section) => section.scheduledRunS));
+      expect(scenario.legs.map((leg) => tenths(leg.scheduledDwellAtToS))).toEqual(stored.sections.map((section) => section.scheduledDwellAtToS ?? null));
+      expect(scenario.legs.map((leg) => tenths(leg.maxSpeedKmh))).toEqual(stored.sections.map((section) => section.maxSpeedKmh ?? null));
       scenario.legs.forEach((leg) => expect(leg.scheduledRunS ?? 0).toBeGreaterThanOrEqual(leg.rawRunS ?? 0));
     }
   });

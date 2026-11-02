@@ -22,10 +22,34 @@ export const viewerCss = `
 .kartoZoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;border:1px solid ${uiTokens.controlRule};background:${uiTokens.control}}
 .kartoZoom button{width:30px;height:30px;border:0;border-bottom:1px solid ${uiTokens.panelRule};background:${uiTokens.control};color:${palette.ink};font:600 17px/1 ${fontFamily};cursor:pointer;padding:0}
 .kartoZoom button:last-child{border-bottom:0}
-.kartoZoom .kartoZoomCountry{font-size:11px;letter-spacing:.02em}
+.kartoZoom .kartoZoomCountry,.kartoZoom .kartoZoomRoute{font-size:11px;letter-spacing:.02em}
+.kartoZoom .kartoZoomRoute.isActive{background:${uiTokens.accent};color:${uiTokens.accentInk}}
+.kartoMap.isRouting{cursor:crosshair}
+.kartoRoute{position:absolute;left:10px;top:10px;width:290px;max-width:calc(100% - 64px);max-height:calc(100% - 64px);overflow:auto;background:${uiTokens.control};border:1px solid ${palette.ink};padding:8px 10px;font:400 12px/1.35 ${fontFamily};font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;color:${palette.ink};z-index:4;cursor:auto;user-select:text;-webkit-user-select:text}
+.kartoRoute[hidden]{display:none}
+.kartoRouteHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.kartoRouteTitle{font-weight:600}
+.kartoRouteClose,.kartoRouteSwap{border:1px solid ${uiTokens.controlRule};background:${uiTokens.control};color:${palette.ink};font:600 14px/1 ${fontFamily};width:26px;height:26px;padding:0;cursor:pointer}
+.kartoRouteClose:hover,.kartoRouteSwap:hover{background:${uiTokens.panel}}
+.kartoRouteFields{display:flex;align-items:center;gap:6px}
+.kartoRouteInputs{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
+.kartoRouteField{display:flex;align-items:center;gap:6px}
+.kartoRouteBadge{flex:none;width:18px;height:18px;border-radius:50%;background:${palette.highlight};border:1px solid ${palette.ink};font:700 10px/16px ${fontFamily};text-align:center}
+.kartoRouteInput{flex:1;min-width:0;height:26px;border:1px solid ${uiTokens.controlRule};padding:2px 6px;font:400 12px ${fontFamily};color:${palette.ink};background:${uiTokens.control}}
+.kartoRouteInput:focus-visible{outline:2px solid ${uiTokens.accent};outline-offset:-1px}
+.kartoRouteResult{margin-top:6px}
+.kartoRouteResult p{margin:4px 0 0}
+.kartoRouteMessage{color:${uiTokens.warning}}
+.kartoRouteTotal{display:flex;align-items:baseline;gap:8px;margin-bottom:2px}
+.kartoRouteTime{font:600 22px/1.1 ${fontFamily}}
+.kartoRouteMetric{color:${uiTokens.muted}}
+.kartoRouteRides{list-style:none;margin:6px 0 0;padding:0}
+.kartoRouteRides li{display:grid;grid-template-columns:auto 1fr;column-gap:8px;border-top:1px solid ${uiTokens.panelRule};padding:4px 0}
+.kartoRouteLine{grid-row:span 3;font-weight:600;color:${palette.trackBlue}}
+.kartoRouteRideDetail,.kartoRouteRideScenario{color:${uiTokens.muted}}
 .kartoZoom button:hover{background:${uiTokens.panel}}
 .kartoZoom button:focus-visible{outline:2px solid ${uiTokens.accent};outline-offset:-2px}
-.kartoNorth{position:absolute;right:12px;top:150px;width:26px;height:34px;pointer-events:none}
+.kartoNorth{position:absolute;right:12px;top:182px;width:26px;height:34px;pointer-events:none}
 .kartoNorthText{font:600 9px ${fontFamily};fill:${palette.ink}}
 .kartoScaleBar{position:absolute;left:10px;bottom:10px;padding:4px 7px 3px;background:rgba(251,250,246,.92);border:1px solid ${uiTokens.panelRule};font:400 11px/1.2 ${fontFamily};font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;color:${palette.ink};pointer-events:none}
 .kartoScaleLine{height:5px;border:1.5px solid ${palette.ink};border-top:0;margin-bottom:3px}
@@ -54,6 +78,7 @@ export const viewerCss = `
 .kartoSegmented button:first-child{border-left:0}
 .kartoSegmented button.isActive{background:${uiTokens.accent};color:${uiTokens.accentInk};font-weight:600}
 .kartoSegmented button:focus-visible{outline:2px solid ${palette.ink};outline-offset:-2px}
+.kartoSegmented button:disabled{color:${uiTokens.panelRule};cursor:not-allowed;text-decoration:line-through}
 .kartoCheck{display:flex;align-items:center;gap:7px;margin:3px 0;cursor:pointer;font-size:12.5px}
 .kartoCheck input{accent-color:${uiTokens.accent};width:14px;height:14px;margin:0}
 .kartoCheck.isDisabled{color:${uiTokens.muted};cursor:default}
