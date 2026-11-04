@@ -3,8 +3,10 @@ import type { MessageKey, Translator } from "../i18n/i18n.ts";
 import type { Box } from "../labels/collisionGrid.ts";
 import { layoutLabels } from "../labels/layout.ts";
 import type { TextMeasurer } from "../labels/textMeasure.ts";
-import type { Bbox, CompiledNetwork, ProjectedBasemap } from "../model/types.ts";
+import { compareCategories, categoryLabel } from "../lineCategories.ts";
+import type { Bbox, CompiledNetwork, LineCategory, ProjectedBasemap } from "../model/types.ts";
 import { assignmentNames, buildLegend } from "../render/legendModel.ts";
+import { categoryAssignment } from "../scenarioResolver.ts";
 import type { LegendSection } from "../render/legendModel.ts";
 import { buildScene } from "../render/scene.ts";
 import { arrowSvg, basemapSvg, escapeXml, labelsSvg, markersSvg, svgStyleRules, tracksSvg } from "../render/svgPainter.ts";
@@ -78,22 +80,25 @@ export function autoTitle(job: PrintJob, translator: Translator): string {
   return translator.t(job.display.viewMode === "network" ? "printTitleNetwork" : "printTitleDefault");
 }
 
-// Automatic subtitle: the data date of a network map, otherwise the scenario, vehicles, patterns and the metric
-export function autoSubtitle(job: PrintJob, translator: Translator, dataDate = ""): string {
+// Automatic subtitle: the data date of a network map, otherwise the scenario, the vehicles and patterns of every category on the map and the metric
+export function autoSubtitle(job: PrintJob, translator: Translator, dataDate = "", categories: readonly LineCategory[] = ["national", "regional"]): string {
   if (job.display.viewMode === "network" && !job.display.showTimesInNetwork) {
     const parsed = new Date(dataDate);
     const date = dataDate && !Number.isNaN(parsed.getTime()) ? parsed.toLocaleDateString(translator.locale, { day: "numeric", month: "numeric", year: "numeric" }) : job.createdDate;
     return translator.t("printSubtitleNetwork", { date });
   }
   const metric = translator.t(job.scenario.metric === "raw" ? "metricRaw" : "metricScheduled");
-  const national = assignmentNames(job.scenario.national, translator);
-  const regional = assignmentNames(job.scenario.regional, translator);
-  if (job.scenario.source === "classical") {
-    if (job.scenario.mode === "uniform") return translator.t("printSubtitleClassical", { vehicle: assignmentNames(job.scenario.uniform, translator).vehicle, metric });
-    return translator.t("printSubtitleCompositeClassical", { nationalVehicle: national.vehicle, regionalVehicle: regional.vehicle, metric });
+  const isClassical = job.scenario.source === "classical";
+  if (job.scenario.mode === "uniform") {
+    if (isClassical) return translator.t("printSubtitleClassical", { vehicle: assignmentNames(job.scenario.uniform, translator).vehicle, metric });
+    return translator.t("printSubtitleUniform", { ...assignmentNames(job.scenario.uniform, translator), metric });
   }
-  if (job.scenario.mode === "uniform") return translator.t("printSubtitleUniform", { ...assignmentNames(job.scenario.uniform, translator), metric });
-  return translator.t("printSubtitleComposite", { nationalVehicle: national.vehicle, nationalPattern: translator.t(`patternShort${job.scenario.national.pattern}` as MessageKey), regionalVehicle: regional.vehicle, regionalPattern: translator.t(`patternShort${job.scenario.regional.pattern}` as MessageKey), metric });
+  const parts = [...categories].sort(compareCategories).map((category) => {
+    const assignment = categoryAssignment(job.scenario, category);
+    const names = { category: categoryLabel(category, translator), vehicle: assignmentNames(assignment, translator).vehicle, pattern: translator.t(`patternShort${assignment.pattern}` as MessageKey) };
+    return translator.t(isClassical ? "printSubtitleCompositeClassicalPart" : "printSubtitleCompositePart", names);
+  });
+  return translator.t(isClassical ? "printSubtitleCompositeClassical" : "printSubtitleComposite", { parts: parts.join(" · "), metric });
 }
 
 // Legend block size and markup at its top left corner
@@ -302,7 +307,7 @@ export function composePrintPage(context: PrintContext): PrintResult {
   const layout = layoutLabels(scene, view, measurer, { frame: { x0: 3, y0: 3, x1: view.width - 3, y1: view.height - 3 }, furniture: [legendBox, scaleBar.box, north.box, ...insetFurniture], previous: null, allowLeaders: true, repairPasses: 3, directionMode: job.scenario.direction });
 
   const title = job.title.trim() || autoTitle(job, translator);
-  const subtitle = job.subtitle.trim() || autoSubtitle(job, translator, network.dataDate);
+  const subtitle = job.subtitle.trim() || autoSubtitle(job, translator, network.dataDate, [...new Set(scene.resolved.map((entry) => entry.effectiveCategory))]);
   const titleSize = Math.min(30, geometry.titleHeightPx * 0.42);
   const subtitleSize = Math.max(11, titleSize * 0.5);
   const colophonLines = wrapColophon(colophonText(context), geometry.widthPx - 2 * geometry.marginPx, measurer);

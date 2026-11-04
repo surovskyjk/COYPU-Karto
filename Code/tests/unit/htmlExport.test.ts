@@ -21,6 +21,7 @@ describe("networkCodec", () => {
     network.lines.forEach((line, index) => {
       const other = decoded.lines[index];
       expect(other?.geometry.lod3.xs).toEqual(line.geometry.lod3.xs);
+      expect([other?.category, other?.categoryColor]).toEqual([line.category, line.categoryColor]);
       expect(other?.geometry.lod2.kms.map((km) => Math.round(km * 1000))).toEqual(line.geometry.lod2.kms.map((km) => Math.round(km * 1000)));
       line.scenarios.forEach((scenario, scenarioIndex) => {
         const decodedScenario = other?.scenarios[scenarioIndex];

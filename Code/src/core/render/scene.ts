@@ -6,7 +6,8 @@ import type { ResolvedLine, ScenarioState } from "../scenarioResolver.ts";
 import { foldText } from "../text.ts";
 import { buildSegments, commercialSpeedKmh, formatTravelTime, segmentSeconds } from "../travelTimes.ts";
 import type { TimedSegment } from "../travelTimes.ts";
-import { categoryColors, defaultLayerVisibility, electrificationColors, nameStyleOf, networkPalette, networkTrackWidth, palette, speedColor, trackWidth, vehicleColorOf } from "./styles.ts";
+import { categoryColorOf, categoryRank, isMainCategory } from "../lineCategories.ts";
+import { defaultLayerVisibility, electrificationColors, nameStyleOf, networkPalette, networkTrackWidth, palette, speedColor, trackWidth, vehicleColorOf } from "./styles.ts";
 import type { ColorMode, MarkerKind, TextStyleKey, ViewMode } from "./styles.ts";
 
 export interface DisplayState {
@@ -78,7 +79,10 @@ export interface Scene {
   metric: TimeMetric;
 }
 
-const categoryOrder: Record<LineCategory, number> = { unspecified: 0, regional: 1, national: 2 };
+// Weight of a category in drawing and label order: lines without a category first and lowest, TEN-T last and highest
+function categoryWeight(category: LineCategory): number {
+  return categoryRank("unspecified") - categoryRank(category);
+}
 
 // Regional capitals of Czechia, written in capitals by the network view like the national network timetable map
 const regionalCapitals = new Set(["Praha", "Brno", "Ostrava", "Plzeň", "Liberec", "Olomouc", "České Budějovice", "Hradec Králové", "Ústí nad Labem", "Pardubice", "Zlín", "Karlovy Vary", "Jihlava"].map(foldText));
@@ -107,7 +111,7 @@ export function geometryAt(line: NetworkLine, lod: LodLevel): ChainedPolyline {
 
 // Base colour of a resolved line for the colour mode, before any per segment speed colouring
 function lineColor(entry: ResolvedLine, colorMode: ColorMode): string {
-  if (colorMode === "category") return categoryColors[entry.effectiveCategory];
+  if (colorMode === "category") return categoryColorOf(entry.effectiveCategory, entry.effectiveCategory === entry.line.category ? entry.line.categoryColor : null);
   if (colorMode === "vehicle") return vehicleColorOf(entry.assignment.vehicleClass);
   if (colorMode === "efficiency") return palette.noData;
   if (colorMode === "electrification") return entry.line.electrified ? electrificationColors.electrified : electrificationColors.nonElectrified;
@@ -150,7 +154,7 @@ export function buildScene(network: CompiledNetwork, basemap: ProjectedBasemap |
   const trackAnglesByStation = new Map<string, number[]>();
   let hasNoDataLines = false;
 
-  const ordered = [...resolved].sort((left, right) => categoryOrder[left.effectiveCategory] - categoryOrder[right.effectiveCategory] || (left.line.lineId < right.line.lineId ? -1 : 1));
+  const ordered = [...resolved].sort((left, right) => categoryWeight(left.effectiveCategory) - categoryWeight(right.effectiveCategory) || (left.line.lineId < right.line.lineId ? -1 : 1));
   for (const entry of ordered) {
     const geometry = geometryAt(entry.line, lod);
     const directions = showTimes ? (Object.keys(entry.scenarios) as DirectionKey[]) : [];
@@ -158,7 +162,7 @@ export function buildScene(network: CompiledNetwork, basemap: ProjectedBasemap |
     const base = { key: `${entry.line.lineId}|base`, lineId: entry.line.lineId, category: entry.effectiveCategory, xs: geometry.xs, ys: geometry.ys, bbox: boundsOf(geometry.xs, geometry.ys), isHidden: false, segment: null };
     let width: number;
     if (isNetwork) {
-      const isMain = entry.effectiveCategory === "national";
+      const isMain = isMainCategory(entry.effectiveCategory);
       width = networkTrackWidth(isMain, lod) * (entry.line.narrowGauge ? 0.75 : 1);
       tracks.push({ ...base, color: networkPalette.track, width, isDashed: entry.line.narrowGauge, decoration: entry.line.electrified ? "ticks" : null });
       if (entry.line.lineNumber) lineNumberLabels.push({ key: entry.line.lineId, lineId: entry.line.lineId, text: entry.line.lineNumber, xs: geometry.xs, ys: geometry.ys, priority: 250 + (isMain ? 5 : 0) });
@@ -197,7 +201,7 @@ export function buildScene(network: CompiledNetwork, basemap: ProjectedBasemap |
           xs: slice.xs,
           ys: slice.ys,
           travelsForward: segment.toKm >= segment.fromKm,
-          priority: 100 + categoryOrder[entry.effectiveCategory] * 10 + Math.min(segment.lengthKm, 99) / 10,
+          priority: 100 + categoryWeight(entry.effectiveCategory) * 10 + Math.min(segment.lengthKm, 99) / 10,
         });
       }
     });

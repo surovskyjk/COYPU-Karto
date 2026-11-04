@@ -6,7 +6,8 @@ import { vehicleName } from "../core/render/legendModel.ts";
 import type { DisplayState } from "../core/render/scene.ts";
 import { colorModes, defaultLayerVisibility } from "../core/render/styles.ts";
 import type { ColorMode, ViewMode } from "../core/render/styles.ts";
-import { assignmentLines, fitScenarioToData, scenarioChoices, vehicleChoices } from "../core/scenarioResolver.ts";
+import { categoryLabel } from "../core/lineCategories.ts";
+import { assignmentLines, categoryAssignment, fitScenarioToData, isCategoryVisible, lineCategoriesOf, scenarioChoices, vehicleChoices, withCategoryAssignment, withCategoryVisible } from "../core/scenarioResolver.ts";
 import type { DirectionMode, ScenarioAssignment, ScenarioChoices, ScenarioState } from "../core/scenarioResolver.ts";
 import { fieldRow, h, segmented, selectBox } from "./dom.ts";
 
@@ -101,8 +102,12 @@ export function buildControlsPanel(context: ControlsContext): HTMLElement {
     if (scenario.mode === "uniform") {
       scenarioSection.append(h("div", { className: "kartoGroup" }, [h("div", { className: "kartoGroupTitle", text: t("scenarioAll") }), ...assignmentFields(scenario.uniform, lines, context, isClassical, (next) => changeScenario({ ...scenario, uniform: next }))]));
     } else {
-      scenarioSection.append(h("div", { className: "kartoGroup" }, [h("div", { className: "kartoGroupTitle", text: t("categoryNationalLines") }), ...assignmentFields(scenario.national, assignmentLines(lines, "national", display.uncategorizedAs), context, isClassical, (next) => changeScenario({ ...scenario, national: next }))]));
-      scenarioSection.append(h("div", { className: "kartoGroup" }, [h("div", { className: "kartoGroupTitle", text: t("categoryRegionalLines") }), ...assignmentFields(scenario.regional, assignmentLines(lines, "regional", display.uncategorizedAs), context, isClassical, (next) => changeScenario({ ...scenario, regional: next }))]));
+      const present = lineCategoriesOf(lines, display.uncategorizedAs);
+      for (const category of present.length > 0 ? present : (["national", "regional"] as LineCategory[])) {
+        const group = h("div", { className: "kartoGroup", attributes: { "data-category": category } }, [h("div", { className: "kartoGroupTitle", text: categoryLabel(category, context.translator, true) })]);
+        group.append(...assignmentFields(categoryAssignment(scenario, category), assignmentLines(lines, category, display.uncategorizedAs), context, isClassical, (next) => changeScenario(withCategoryAssignment(scenario, category, next))));
+        scenarioSection.append(group);
+      }
     }
     scenarioSection.append(fieldRow(t("fieldMetric"), segmented([["scheduled", t("metricScheduled")], ["raw", t("metricRaw")]], scenario.metric, (value) => { scenario = { ...scenario, metric: value as TimeMetric }; emit(); })));
     if (!isClassical) scenarioSection.append(fieldRow(t("fieldDirection"), selectBox([["forward", t("directionForward")], ["reverse", t("directionReverse")], ["both", t("directionBoth")]], scenario.direction, (value) => { scenario = { ...scenario, direction: value as DirectionMode }; emit(); })));
@@ -110,16 +115,15 @@ export function buildControlsPanel(context: ControlsContext): HTMLElement {
 
     const displaySection = h("div", { className: "kartoSection" }, [h("div", { className: "kartoSectionTitle", text: t("panelDisplay") })]);
     const categoryChecks = h("div");
-    for (const [category, key] of [["national", "categoryNationalLines"], ["regional", "categoryRegionalLines"]] as Array<[LineCategory, MessageKey]>) {
-      const input = h("input", { attributes: { type: "checkbox" } });
-      input.checked = scenario.visibleCategories.includes(category);
+    const dataCategories = lineCategoriesOf(lines);
+    for (const category of dataCategories.length > 0 ? dataCategories : (["national", "regional"] as LineCategory[])) {
+      const input = h("input", { attributes: { type: "checkbox", "data-category": category } });
+      input.checked = isCategoryVisible(scenario, category);
       input.addEventListener("change", () => {
-        const others = scenario.visibleCategories.filter((candidate) => candidate !== category && candidate !== "unspecified");
-        const visible = input.checked ? [...others, category] : others;
-        scenario = { ...scenario, visibleCategories: visible.includes("regional") ? [...visible, "unspecified"] : visible };
+        scenario = withCategoryVisible(scenario, category, input.checked, dataCategories);
         emit();
       });
-      categoryChecks.append(h("label", { className: "kartoCheck" }, [input, h("span", { text: t(key) })]));
+      categoryChecks.append(h("label", { className: "kartoCheck" }, [input, h("span", { text: categoryLabel(category, context.translator, true) })]));
     }
     displaySection.append(fieldRow(t("fieldVisibleCategories"), categoryChecks));
     if (viewMode === "travelTimes") displaySection.append(fieldRow(t("fieldColorMode"), selectBox(colorModes.map((mode): [string, string] => [mode, t(colorMessages[mode])]), display.colorMode, (value) => { display = { ...display, colorMode: value as ColorMode }; emit(); })));

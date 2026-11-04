@@ -14,6 +14,9 @@ interface Town {
 interface LineSpec {
   lineNumber: string;
   category: "national" | "regional";
+  // Category code COYPU writes when it differs from the national or regional speed model, with the name of a user-defined one
+  coypuCategory?: string;
+  coypuCategoryLabel?: string;
   towns: string[];
 }
 
@@ -53,11 +56,11 @@ const towns: Town[] = [
 ];
 
 const lineSpecs: LineSpec[] = [
-  { lineNumber: "010", category: "national", towns: ["Kolín", "Pardubice hl. n.", "Česká Třebová"] },
+  { lineNumber: "010", category: "national", coypuCategory: "tent", towns: ["Kolín", "Pardubice hl. n.", "Česká Třebová"] },
   { lineNumber: "011", category: "national", towns: ["Praha hl. n.", "Kolín"] },
-  { lineNumber: "170", category: "national", towns: ["Praha hl. n.", "Beroun", "Plzeň hl. n.", "Cheb"] },
+  { lineNumber: "170", category: "national", coypuCategory: "tent", towns: ["Praha hl. n.", "Beroun", "Plzeň hl. n.", "Cheb"] },
   { lineNumber: "220", category: "national", towns: ["Praha hl. n.", "Benešov u Prahy", "Tábor", "Veselí nad Lužnicí", "České Budějovice"] },
-  { lineNumber: "250", category: "national", towns: ["Havlíčkův Brod", "Brno hl. n.", "Břeclav"] },
+  { lineNumber: "250", category: "national", coypuCategory: "tent", towns: ["Havlíčkův Brod", "Brno hl. n.", "Břeclav"] },
   { lineNumber: "260", category: "national", towns: ["Česká Třebová", "Brno hl. n."] },
   { lineNumber: "270", category: "national", towns: ["Česká Třebová", "Olomouc hl. n.", "Přerov", "Ostrava hl. n."] },
   { lineNumber: "300", category: "national", towns: ["Brno hl. n.", "Přerov"] },
@@ -71,7 +74,7 @@ const lineSpecs: LineSpec[] = [
   { lineNumber: "241", category: "regional", towns: ["Jihlava", "Znojmo"] },
   { lineNumber: "200", category: "regional", towns: ["Písek", "Strakonice"] },
   { lineNumber: "201", category: "regional", towns: ["Tábor", "Písek"] },
-  { lineNumber: "321", category: "regional", towns: ["Ostrava hl. n.", "Opava východ"] },
+  { lineNumber: "321", category: "regional", coypuCategory: "custom", coypuCategoryLabel: "Příměstská", towns: ["Ostrava hl. n.", "Opava východ"] },
 ];
 
 interface VehicleModel {
@@ -274,7 +277,7 @@ function buildDataset(spec: LineSpec, seed: number): Record<string, unknown> {
     generatedAt: "2026-10-01T12:00:00",
     application: { name: "COYPU", version: "synthetic" },
     units: { chainage: "km", length: "m", time: "s", speed: "km/h" },
-    line: { lineNumber: spec.lineNumber, lineName: `${(path[0] as Town).name} – ${(path[path.length - 1] as Town).name}`, lineCategory: spec.category, projectTitle: "synthetic", lengthKm, chainageStartKm: 0, chainageEndKm: lengthKm, isOptimizedAlignment: false },
+    line: { lineNumber: spec.lineNumber, lineName: `${(path[0] as Town).name} – ${(path[path.length - 1] as Town).name}`, lineCategory: spec.coypuCategory ?? spec.category, ...(spec.coypuCategoryLabel ? { lineCategoryLabel: spec.coypuCategoryLabel } : {}), projectTitle: "synthetic", lengthKm, chainageStartKm: 0, chainageEndKm: lengthKm, isOptimizedAlignment: false },
     crs: { source: "EPSG:5514", sourceAxisOrder: "easting,northing", sourceName: "S-JTSK / Bpv", geographic: "EPSG:4326" },
     centerline: { sampleSpacingM: samplingM, stationingKm: centerline.km, lat: centerline.lat, lon: centerline.lon, easting: [], northing: [] },
     chainageMap: null,

@@ -1,5 +1,6 @@
 // Flat cartographic design tokens: paper map palette, track colour modes, symbol sizes and typography
 import type { BasemapLayerKey, LineCategory, VehicleClass } from "../model/types.ts";
+import { isMainCategory } from "../lineCategories.ts";
 
 export type ColorMode = "classic" | "category" | "vehicle" | "efficiency" | "electrification";
 export const colorModes: readonly ColorMode[] = ["classic", "category", "vehicle", "efficiency", "electrification"];
@@ -25,12 +26,6 @@ export const palette = {
   passHalt: "#8D949C",
   highlight: "#E4A21B",
 } as const;
-
-export const categoryColors: Record<LineCategory, string> = {
-  national: "#0A2C57",
-  regional: "#3C82C4",
-  unspecified: "#7A8CA0",
-};
 
 // Electrified lines blue, non-electrified ochre, a colourblind safe pair
 export const electrificationColors = { electrified: "#1F5FA8", nonElectrified: "#B8742A" } as const;
@@ -84,11 +79,11 @@ export function speedColor(speedKmh: number | null): string {
   return (speedClasses.find((speedClass) => speedKmh < speedClass.upToKmh) ?? speedClasses[speedClasses.length - 1])?.color ?? palette.noData;
 }
 
-// Track stroke widths in screen pixels per category and level of detail
+// Track stroke widths in screen pixels per category and level of detail, TEN-T and national lines wider
 export function trackWidth(category: LineCategory, lod: number, colorMode: ColorMode): number {
   const lodFactor = lod === 1 ? 0.85 : lod === 2 ? 1 : 1.15;
-  if (colorMode === "category") return (category === "national" ? 3.2 : 1.9) * lodFactor;
-  return (category === "national" ? 2.6 : 2.0) * lodFactor;
+  if (colorMode === "category") return (category === "tent" ? 3.6 : isMainCategory(category) ? 3.2 : 1.9) * lodFactor;
+  return (isMainCategory(category) ? 2.6 : 2.0) * lodFactor;
 }
 
 export type MarkerKind = "hub3" | "hub2" | "sp" | "os" | "pass";

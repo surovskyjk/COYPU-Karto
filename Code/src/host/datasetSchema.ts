@@ -79,7 +79,11 @@ export const kartoDatasetSchema = z.object({
   line: z.object({
     lineNumber: z.string(),
     lineName: z.string(),
-    lineCategory: z.string(),
+    lineCategory: z.unknown().optional(),
+    lineCategoryLabel: z.unknown().optional(),
+    lineCategoryName: z.unknown().optional(),
+    customLineCategory: z.unknown().optional(),
+    lineCategoryColor: z.unknown().optional(),
     projectTitle: z.string().optional(),
     lengthKm: nullableNumber,
     chainageStartKm: nullableNumber,

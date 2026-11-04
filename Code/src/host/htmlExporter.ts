@@ -72,7 +72,7 @@ const fontFolder = resolve(codeRoot, "assets/fonts");
 // Fill a partial preset with defaults from the configuration so every field is explicit and stable
 export function normalizePreset(rawPreset: Partial<HtmlPreset>): HtmlPreset {
   const config = loadConfig();
-  const scenario = { lineOverrides: {}, hiddenLineIds: [], visibleCategories: ["national", "regional", "unspecified"], ...config.scenario, ...(rawPreset.scenario ?? {}) } as ScenarioState;
+  const scenario = { lineOverrides: {}, hiddenLineIds: [], ...config.scenario, ...(rawPreset.scenario ?? {}) } as ScenarioState;
   const merged = { colorMode: config.display.colorMode, layers: config.display.layers, locale: rawPreset.language === "en" ? "en-GB" : "cs-CZ", uncategorizedAs: config.network.uncategorizedAs, viewMode: config.display.viewMode, showTimesInNetwork: config.display.showTimesInNetwork, ...(rawPreset.display ?? {}) };
   const display = { ...merged, viewMode: merged.viewMode === "network" ? "network" : "travelTimes", showTimesInNetwork: merged.showTimesInNetwork === true } as DisplayState;
   return {
@@ -99,7 +99,7 @@ export function filterNetworkForPreset(network: CompiledNetwork, preset: HtmlPre
   const uncategorizedAs = preset.display.uncategorizedAs;
   const dropsTimes = preset.controls === "fixed" && preset.display.viewMode === "network" && !preset.display.showTimesInNetwork;
   const fixedScenarios = new Set(resolveLines(network.lines, preset.scenario, uncategorizedAs).flatMap((entry) => Object.values(entry.scenarios)));
-  const tiers = preset.includedTiers.length > 0 ? preset.includedTiers : [...new Set([preset.scenario.uniform.tier, preset.scenario.national.tier, preset.scenario.regional.tier])];
+  const tiers = preset.includedTiers.length > 0 ? preset.includedTiers : [...new Set([preset.scenario.uniform, preset.scenario.national, preset.scenario.regional, ...Object.values(preset.scenario.categories ?? {})].map((assignment) => assignment.tier))];
   const isIncludedVehicle = (scenario: TravelScenario) => !preset.includedVehicles || preset.includedVehicles.some((vehicle) => vehicleMatches(scenario, vehicle));
   const lines = network.lines
     .filter((line) => !hidden.has(line.lineId))

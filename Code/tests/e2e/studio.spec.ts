@@ -1,4 +1,4 @@
-// End to end tests of the studio: map, LOD, hover inspector, search, metric toggle, composite view, choices limited to the data and lines overview
+// End to end tests of the studio: map, LOD, hover inspector, search, metric toggle, composite view per line category, choices limited to the data and lines overview
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { startHost } from "./hostProcess.ts";
@@ -81,4 +81,21 @@ test("offers only the vehicles, stopping patterns and speed profiles the data co
   await side.getByRole("radio", { name: "Expres 230", exact: true }).click();
   await side.getByRole("radio", { name: "Sp", exact: true }).click();
   await expect(side.locator(".kartoHint", { hasText: /Výsledky pro tuto volbu má \d+ z 20 tratí s daty/ })).toBeVisible();
+});
+
+test("assigns and filters TEN-T, national, regional and user-defined lines separately", async ({ page }) => {
+  await openStudio(page);
+  const side = page.locator(".studioSide");
+  await side.getByRole("radio", { name: "Podle kategorie tratí" }).click();
+  await expect(side.locator(".kartoGroup[data-category]")).toHaveCount(4);
+  await expect(side.locator('.kartoGroup[data-category="tent"] .kartoGroupTitle')).toHaveText("Tratě TEN-T");
+  await expect(side.locator('.kartoGroup[data-category="custom:Příměstská"] .kartoGroupTitle')).toHaveText("Příměstská");
+  await expect(page.locator(".kartoLegend")).toContainText("TEN-T:");
+  await expect(page.locator(".kartoLegend")).toContainText("Příměstská:");
+  await side.getByLabel("Barvy tratí").selectOption("category");
+  await expect(page.locator(".kartoLegend")).toContainText("Tratě TEN-T");
+  await side.locator('input[data-category="tent"]').uncheck();
+  await expect(page.locator(".kartoLegend")).not.toContainText("Tratě TEN-T");
+  await side.locator('input[data-category="tent"]').check();
+  await expect(page.locator(".kartoLegend")).toContainText("Tratě TEN-T");
 });

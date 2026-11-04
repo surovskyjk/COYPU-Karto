@@ -208,6 +208,7 @@ export function compileNetwork(input: CompileInput): CompiledNetwork {
       lineNumber: source.lineNumber,
       lineName: source.lineName,
       category: source.category,
+      categoryColor: source.categoryColor,
       lengthKm: roundKm(source.lengthKm),
       sourceFile: source.fileName,
       status: source.status,

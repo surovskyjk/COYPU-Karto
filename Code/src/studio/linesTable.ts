@@ -1,6 +1,7 @@
 // Lines table of the studio: every data file with its dataset summary, file dates and the editable Karto line attributes
 import type { MessageKey, Translator } from "../core/i18n/i18n.ts";
 import type { CompiledNetwork, FileReport, FileStatus, LineAttributes, LineCategory, NetworkLine, PatternKey, ScenarioSource, TierKey, VehicleKey } from "../core/model/types.ts";
+import { categoryLabel, categoryRank, compareCategories } from "../core/lineCategories.ts";
 import { vehicleName } from "../core/render/legendModel.ts";
 import { assignmentForLine, fitAssignment, scenarioChoices } from "../core/scenarioResolver.ts";
 import type { ScenarioState } from "../core/scenarioResolver.ts";
@@ -31,14 +32,13 @@ interface Filters {
 }
 
 const statusMessages: Record<FileStatus, MessageKey> = { ok: "statusOk", stale: "statusStale", missing: "statusMissing", noDataset: "statusNoDataset", invalid: "statusInvalid" };
-const categoryMessages: Record<LineCategory, MessageKey> = { national: "categoryNational", regional: "categoryRegional", unspecified: "categoryUnspecified" };
 
 // Sort value of a report for a column, numbers and booleans compare numerically, everything else naturally
 function sortValue(file: FileReport, key: SortKey): string | number {
   switch (key) {
     case "number": return file.lineNumber || file.fileName;
     case "name": return file.lineName;
-    case "category": return file.category;
+    case "category": return file.category ? `${categoryRank(file.category)}${file.category}` : "9";
     case "electrified": return file.electrified ? 1 : 0;
     case "narrowGauge": return file.narrowGauge ? 1 : 0;
     case "length": return file.lengthKm ?? -1;
@@ -122,7 +122,7 @@ export function reportsCsv(files: readonly FileReport[], translator: Translator)
   const rows = files.map((file) => {
     const hasData = file.lengthKm !== null;
     return [
-      file.lineNumber, file.lineName, file.category ? t(categoryMessages[file.category]) : "", yesNo(file.electrified, hasData), yesNo(file.narrowGauge, hasData), decimal(file.lengthKm, 3),
+      file.lineNumber, file.lineName, file.category ? categoryLabel(file.category, translator) : "", yesNo(file.electrified, hasData), yesNo(file.narrowGauge, hasData), decimal(file.lengthKm, 3),
       hasData ? String(file.stopCounts.os) : "", hasData ? String(file.stopCounts.sp) : "", hasData ? String(file.stopCounts.ex) : "", file.tiers.join(", "), file.vehicleNames.join(", "),
       hasData ? `${file.okScenarioCount}/${file.scenarioCount}` : "", classicalText(file, translator), t(statusMessages[file.status]), file.fileName, String(file.fileSizeBytes), file.coypuVersion, file.sourceCrs,
       file.addedAt, file.contentChangedAt, file.modifiedAt, file.generatedAt, file.travelTimesEvaluatedAt, file.message,
@@ -172,7 +172,7 @@ export class LinesTable {
     };
     const toolbar = h("div", { className: "studioToolbar" }, [
       h("div", { className: "studioToolbarSearch" }, [textFilter]),
-      filterSelect("linesFilterCategory", "category", (["national", "regional", "unspecified"] as LineCategory[]).map((category): [string, string] => [category, t(categoryMessages[category])])),
+      filterSelect("linesFilterCategory", "category", [...new Set(this.context.files.flatMap((file) => (file.category ? [file.category] : [])))].sort(compareCategories).map((category): [string, string] => [category, categoryLabel(category, this.context.translator)])),
       filterSelect("linesFilterTraction", "traction", [["electrified", t("linesFilterElectrified")], ["nonElectrified", t("linesFilterNonElectrified")]]),
       filterSelect("linesFilterStatus", "status", (Object.keys(statusMessages) as FileStatus[]).map((status): [string, string] => [status, t(statusMessages[status])])),
       h("button", { className: "studioButton isSecondary", text: t("dataRescan"), attributes: { type: "button" }, onClick: () => void this.context.onRescan() }),
@@ -321,7 +321,7 @@ export class LinesTable {
         visibleCell,
         h("td", { className: "isStickySecond isStrong", text: file.lineNumber }),
         h("td", { text: file.lineName }),
-        h("td", { text: file.category ? t(categoryMessages[file.category]) : "" }),
+        h("td", { text: file.category ? categoryLabel(file.category, translator) : "" }),
         electrifiedCell,
         narrowCell,
         h("td", { className: "isNumber", text: hasData ? translator.formatDecimal(file.lengthKm as number, 1) : "" }),

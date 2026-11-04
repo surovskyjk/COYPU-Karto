@@ -1,7 +1,7 @@
 // Scenario resolver tests: uniform and composite views, per-line overrides, filters, missing cells and the choices the data offers
 import { describe, expect, it } from "vitest";
 import type { NetworkLine } from "../../src/core/model/types.ts";
-import { defaultScenarioState, fitAssignment, fitScenarioToData, resolveLines, scenarioChoices } from "../../src/core/scenarioResolver.ts";
+import { categoryAssignment, defaultScenarioState, fitAssignment, fitScenarioToData, isCategoryVisible, lineCategoriesOf, resolveLines, scenarioChoices, withCategoryAssignment, withCategoryVisible } from "../../src/core/scenarioResolver.ts";
 import type { ScenarioState } from "../../src/core/scenarioResolver.ts";
 import { compileSources, loadFixtureSource, loadSyntheticSources } from "./helpers.ts";
 
@@ -21,11 +21,39 @@ describe("resolveLines", () => {
   it("assigns national and regional lines independently in the composite view", () => {
     const state: ScenarioState = { ...defaultScenarioState, mode: "composite", national: { vehicleClass: "Expres", pattern: "Ex", tier: "150" }, regional: { vehicleClass: "RS1", pattern: "Os", tier: "TTP" } };
     const resolved = resolveLines(network.lines, state, "regional");
+    expect(resolved.some((entry) => entry.line.category === "tent")).toBe(true);
     for (const entry of resolved) {
-      const expected = entry.line.category === "national" ? "Expres" : "RS1";
-      expect(entry.assignment.vehicleClass).toBe(expected);
-      expect(entry.scenarios.forward?.pattern).toBe(entry.line.category === "national" ? "Ex" : "Os");
+      const isMain = entry.line.category === "national" || entry.line.category === "tent";
+      expect(entry.assignment.vehicleClass).toBe(isMain ? "Expres" : "RS1");
+      expect(entry.scenarios.forward?.pattern).toBe(isMain ? "Ex" : "Os");
     }
+  });
+
+  it("gives TEN-T and user-defined lines their own assignment once one is set", () => {
+    const base: ScenarioState = { ...defaultScenarioState, mode: "composite", national: { vehicleClass: "Expres", pattern: "Ex", tier: "150" }, regional: { vehicleClass: "RS1", pattern: "Os", tier: "TTP" } };
+    const state = withCategoryAssignment(withCategoryAssignment(base, "tent", { vehicleClass: "BEMU", pattern: "Sp", tier: "150" }), "custom:Příměstská", { vehicleClass: "BEMU", pattern: "Os", tier: "TTP" });
+    expect(categoryAssignment(base, "tent")).toBe(base.national);
+    expect(categoryAssignment(base, "custom:Příměstská")).toBe(base.regional);
+    const byCategory = new Map(resolveLines(network.lines, state, "regional").map((entry) => [entry.line.category, entry.assignment]));
+    expect(byCategory.get("tent")).toMatchObject({ vehicleClass: "BEMU", pattern: "Sp" });
+    expect(byCategory.get("custom:Příměstská")).toMatchObject({ vehicleClass: "BEMU", pattern: "Os" });
+    expect(byCategory.get("national")).toMatchObject({ vehicleClass: "Expres", pattern: "Ex" });
+    expect(lineCategoriesOf(network.lines)).toEqual(["tent", "national", "regional", "custom:Příměstská"]);
+  });
+
+  it("hides and shows the lines of each category, reading the visible categories of older settings", () => {
+    const categories = lineCategoriesOf(network.lines);
+    const hidden = withCategoryVisible(defaultScenarioState, "tent", false, categories);
+    expect(hidden.hiddenCategories).toEqual(["tent"]);
+    expect(resolveLines(network.lines, hidden, "regional").some((entry) => entry.line.category === "tent")).toBe(false);
+    expect(withCategoryVisible(hidden, "tent", true, categories).hiddenCategories).toEqual([]);
+    const legacy: ScenarioState = { ...defaultScenarioState, visibleCategories: ["regional", "unspecified"] };
+    expect(isCategoryVisible(legacy, "national")).toBe(false);
+    expect(isCategoryVisible(legacy, "tent")).toBe(false);
+    expect(isCategoryVisible(legacy, "custom:Příměstská")).toBe(true);
+    const migrated = withCategoryVisible(legacy, "custom:Příměstská", false, categories);
+    expect(migrated.hiddenCategories).toEqual(["tent", "national", "custom:Příměstská"]);
+    expect(migrated.visibleCategories).toBeUndefined();
   });
 
   it("lets a per-line override win and hides filtered lines", () => {
