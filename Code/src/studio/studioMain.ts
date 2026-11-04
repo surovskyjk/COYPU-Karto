@@ -414,7 +414,7 @@ class Studio {
       return h("label", { className: "kartoCheck" }, [input, h("span", { text: label })]);
     };
     const tiers = [...new Set(this.network.lines.flatMap((line) => line.tiers))].sort() as TierKey[];
-    const scenarioTiers = new Set([this.scenario.uniform.tier, this.scenario.national.tier, this.scenario.regional.tier]);
+    const scenarioTiers = new Set([this.scenario.uniform, this.scenario.national, this.scenario.regional, ...Object.values(this.scenario.categories ?? {})].map((assignment) => assignment.tier));
     preset["includedTiers"] = tiers.filter((tier) => scenarioTiers.has(tier));
     const tierChecks = h("div", {}, tiers.map((tier) => {
       const input = h("input", { attributes: { type: "checkbox" } });

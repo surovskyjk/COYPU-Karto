@@ -2,6 +2,7 @@
 import type { Translator } from "../core/i18n/i18n.ts";
 import type { CompiledNetwork, NetworkLine, NetworkStation, PatternKey } from "../core/model/types.ts";
 import { patternKeys } from "../core/model/types.ts";
+import { categoryLabel } from "../core/lineCategories.ts";
 import { patternShort, tierName } from "../core/render/legendModel.ts";
 import type { ResolvedLine } from "../core/scenarioResolver.ts";
 import { commercialSpeedKmh, formatDuration, roundHalfEven } from "../core/travelTimes.ts";
@@ -41,8 +42,7 @@ export function stationCard(station: NetworkStation, network: CompiledNetwork, t
 export function lineCard(line: NetworkLine, translator: Translator): HTMLElement {
   const card = h("div", { className: "kartoCard" }, [h("div", { className: "kartoCardTitle", text: `${translator.t("hoverLine")} ${line.lineNumber || line.lineId}` })]);
   if (line.lineName) card.append(h("div", { className: "kartoCardSubtitle", text: line.lineName }));
-  const categoryKey = line.category === "national" ? "categoryNational" : line.category === "regional" ? "categoryRegional" : "categoryUnspecified";
-  card.append(row(translator.t("hoverCategory"), translator.t(categoryKey)));
+  card.append(row(translator.t("hoverCategory"), categoryLabel(line.category, translator)));
   card.append(row(translator.t("hoverTraction"), translator.t(line.electrified ? "valueElectrified" : "valueNonElectrified")));
   card.append(row(translator.t("hoverGauge"), translator.t(line.narrowGauge ? "gaugeNarrow" : "gaugeStandard")));
   card.append(row(translator.t("hoverLength"), `${translator.formatDecimal(line.lengthKm, 1)} ${translator.t("unitKm")}`));

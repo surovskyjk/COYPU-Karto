@@ -1,6 +1,7 @@
 // Shared model of the compiled railway network consumed by the studio, the print page and the embed runtime
 
-export type LineCategory = "national" | "regional" | "unspecified";
+// Category of a line: TEN-T, national or regional, a user-defined one written "custom:<name>", or none
+export type LineCategory = "tent" | "national" | "regional" | "unspecified" | `custom:${string}`;
 export type PatternKey = "Os" | "Sp" | "Ex";
 export type VehicleClass = "RS1" | "BEMU" | "Expres" | "other";
 export type DirectionKey = "forward" | "reverse";
@@ -94,6 +95,7 @@ export interface NetworkLine {
   lineNumber: string;
   lineName: string;
   category: LineCategory;
+  categoryColor: string | null;
   lengthKm: number;
   sourceFile: string;
   status: FileStatus;

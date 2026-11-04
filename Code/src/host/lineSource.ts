@@ -2,6 +2,7 @@
 import type { KartoDataset } from "./datasetSchema.ts";
 import type { DirectionKey, FileStatus, LineCategory, PatternKey, ScheduleSettings, TierKey, TravelLeg, TravelScenario, VehicleClass, VehicleKey } from "../core/model/types.ts";
 import { patternKeys, tierKeys, vehicleNamePrefix } from "../core/model/types.ts";
+import { categoryFromCoypu, storedCategoryColor } from "../core/lineCategories.ts";
 import { foldText } from "../core/text.ts";
 import { computeTravelTimeSectionDetails, legMaxSpeedKmh, normalizePatternKey, normalizeScheduleSettings, orderStopsForRun, runDirectionSign, scheduleLegs } from "./coypuRules.ts";
 import type { RunStop, ScheduledTimes } from "./coypuRules.ts";
@@ -34,6 +35,7 @@ export interface LineSource {
   lineNumber: string;
   lineName: string;
   category: LineCategory;
+  categoryColor: string | null;
   lengthKm: number;
   centerline: { lon: number[]; lat: number[]; km: number[] };
   stops: SourceStop[];
@@ -84,11 +86,14 @@ export function vehicleKeysOf(names: ReadonlyMap<number, string>, aliases: Recor
   return keys;
 }
 
-// Line category code of the dataset mapped to the Karto category
-function categoryOf(code: string): LineCategory {
-  if (code === "national") return "national";
-  if (code === "regional") return "regional";
-  return "unspecified";
+// Category of the dataset line: a COYPU code, a user-defined name stored with it or alone, or an object with code, name and colour
+function categoryOfLine(line: KartoDataset["line"]): { category: LineCategory; color: string | null } {
+  const stored = line.lineCategory;
+  if (stored && typeof stored === "object" && !Array.isArray(stored)) {
+    const fields = stored as Record<string, unknown>;
+    return { category: categoryFromCoypu(fields["code"] ?? fields["key"] ?? fields["id"] ?? "custom", fields["label"] ?? fields["name"] ?? ""), color: storedCategoryColor(fields["color"] ?? line.lineCategoryColor) };
+  }
+  return { category: categoryFromCoypu(stored, line.lineCategoryLabel ?? line.lineCategoryName ?? line.customLineCategory), color: storedCategoryColor(line.lineCategoryColor) };
 }
 
 // File status from the status of the scenario matrix COYPU stored
@@ -293,12 +298,14 @@ export function buildLineSource(fileName: string, dataset: KartoDataset, aliases
   scenarios.push(...classical);
   scenarios.sort((left, right) => (left.scenarioKey < right.scenarioKey ? -1 : left.scenarioKey > right.scenarioKey ? 1 : 0));
   const classicalOk = classical.filter((scenario) => scenario.status === "ok");
+  const lineCategory = categoryOfLine(dataset.line);
   const lengthKm = dataset.line.lengthKm ?? (centerline.km.length > 0 ? (centerline.km[centerline.km.length - 1] as number) - (centerline.km[0] as number) : 0);
   return {
     fileName,
     lineNumber: dataset.line.lineNumber.trim(),
     lineName: dataset.line.lineName.trim(),
-    category: categoryOf(dataset.line.lineCategory),
+    category: lineCategory.category,
+    categoryColor: lineCategory.color,
     lengthKm,
     centerline,
     stops,

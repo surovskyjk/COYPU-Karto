@@ -3,10 +3,12 @@ import type { Translator } from "../i18n/i18n.ts";
 import type { MessageKey } from "../i18n/i18n.ts";
 import type { CompiledNetwork, LineCategory, PatternKey, TierKey, VehicleClass, VehicleKey } from "../model/types.ts";
 import { vehicleClasses, vehicleNamePrefix } from "../model/types.ts";
+import { categoryColorOf, categoryLabel, compareCategories, isMainCategory } from "../lineCategories.ts";
+import { categoryAssignment } from "../scenarioResolver.ts";
 import type { ScenarioAssignment, ScenarioState } from "../scenarioResolver.ts";
 import { compareNatural } from "../text.ts";
 import type { DisplayState, Scene } from "./scene.ts";
-import { basemapStroke, basemapStyleOf, categoryColors, electrificationColors, markerStrokeColor, networkPalette, networkTrackWidth, palette, speedClasses, trackWidth, vehicleColorOf } from "./styles.ts";
+import { basemapStroke, basemapStyleOf, electrificationColors, markerStrokeColor, networkPalette, networkTrackWidth, palette, speedClasses, trackWidth, vehicleColorOf } from "./styles.ts";
 import type { BasemapLineKey, ColorMode, MarkerKind } from "./styles.ts";
 
 export interface LegendItem {
@@ -63,10 +65,9 @@ function trackSection(scene: Scene, colorMode: ColorMode, translator: Translator
   const width = (category: LineCategory) => trackWidth(category, scene.lod, colorMode);
   if (colorMode === "classic") items.push(item({ kind: "track", label: translator.t("legendTrackClassic"), color: palette.trackBlue, width: width("regional") }));
   if (colorMode === "category") {
-    for (const category of ["national", "regional", "unspecified"] as const) {
-      if (!scene.usedCategories.includes(category)) continue;
-      const key: MessageKey = category === "national" ? "categoryNationalLines" : category === "regional" ? "categoryRegionalLines" : "categoryUnspecified";
-      items.push(item({ kind: "track", label: translator.t(key), color: categoryColors[category], width: width(category) }));
+    for (const category of [...scene.usedCategories].sort(compareCategories)) {
+      const storedColor = scene.resolved.find((entry) => entry.line.category === category && entry.line.categoryColor)?.line.categoryColor ?? null;
+      items.push(item({ kind: "track", label: categoryLabel(category, translator, true), color: categoryColorOf(category, storedColor), width: width(category) }));
     }
   }
   if (colorMode === "vehicle") {
@@ -96,8 +97,8 @@ function networkTrackSection(scene: Scene, translator: Translator): LegendSectio
   const bases = scene.tracks.filter((track) => track.segment === null && !track.isHidden);
   const secondaryWidth = networkTrackWidth(false, scene.lod);
   const base = { kind: "track" as const, color: networkPalette.track };
-  if (bases.some((track) => track.category === "national")) items.push(item({ ...base, label: translator.t("legendMainLine"), width: networkTrackWidth(true, scene.lod) }));
-  if (bases.some((track) => track.category !== "national")) items.push(item({ ...base, label: translator.t("legendSecondaryLine"), width: secondaryWidth }));
+  if (bases.some((track) => isMainCategory(track.category))) items.push(item({ ...base, label: translator.t("legendMainLine"), width: networkTrackWidth(true, scene.lod) }));
+  if (bases.some((track) => !isMainCategory(track.category))) items.push(item({ ...base, label: translator.t("legendSecondaryLine"), width: secondaryWidth }));
   if (bases.some((track) => track.decoration === "ticks")) items.push(item({ ...base, label: translator.t("legendElectrified"), width: secondaryWidth, decoration: "ticks" }));
   if (bases.some((track) => track.isDashed)) items.push(item({ ...base, label: translator.t("legendNarrowGauge"), width: secondaryWidth * 0.75, isDashed: true }));
   const numbers = scene.lineNumberLabels.map((label) => label.text).sort(compareNatural);
@@ -137,8 +138,9 @@ function ruleSection(network: CompiledNetwork, scene: Scene, state: ScenarioStat
   if (state.mode === "uniform") {
     items.push(item({ kind: "note", label: translator.t(uniformKey, assignmentNames(state.uniform, translator)) }));
   } else {
-    items.push(item({ kind: "note", label: translator.t(isClassical ? "legendScenarioNationalClassical" : "legendScenarioNational", assignmentNames(state.national, translator)) }));
-    items.push(item({ kind: "note", label: translator.t(isClassical ? "legendScenarioRegionalClassical" : "legendScenarioRegional", assignmentNames(state.regional, translator)) }));
+    for (const category of [...new Set(scene.resolved.map((entry) => entry.effectiveCategory))].sort(compareCategories)) {
+      items.push(item({ kind: "note", label: translator.t(isClassical ? "legendScenarioCategoryClassical" : "legendScenarioCategory", { category: categoryLabel(category, translator), ...assignmentNames(categoryAssignment(state, category), translator) }) }));
+    }
   }
   items.push(item({ kind: "note", label: translator.t(isClassical ? "legendSourceClassical" : "legendSourceMatrix") }));
   const directionKey: MessageKey = isClassical ? "directionFromRun" : state.direction === "forward" ? "directionForward" : state.direction === "reverse" ? "directionReverse" : "directionBoth";

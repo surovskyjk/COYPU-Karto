@@ -69,7 +69,7 @@ node src/host/main.ts --port 47800        # pevný port místo náhodného
 
 **Co Karto z datasetu přebírá:**
 
-- číslo, název a kategorii trati (`regional` / `national`)
+- číslo, název a kategorii trati (viz *Kategorie tratí* níže)
 - osu trati (WGS84, vzorkování 10 m)
 - zastávky se staničením, obcí, počtem obyvatel a příznaky Os/Sp/Ex
 - matici scénářů: rychlostní profil × vozidlo × zastavování × směr
@@ -89,6 +89,14 @@ Teoretická doba T_raw-th je čistá jízdní doba ze simulace. Jízdní doba po
 Každá doba T_sch v mapě, kartě i tisku je tak násobkem kroku a není kratší než T_raw-th, a to pro úsek, sloučený úsek na LOD 1 a 2 (úseky plus pobyty mezi nimi) i celou trať (přímo hodnota O→D). COYPU počítá stejně od verze s commitem `9d67c0c` (starší COYPU úseky Os s mnoha zastávkami nezaokrouhloval a zbytek pobytu přičítal jednomu úseku). Shodu s COYPU hlídají jednotkové testy proti referenci, kterou vytváří přímo kód COYPU (`tools/fixture/makeCoypuReference.py`, `tools/fixture/makeScheduleFixture.py`), a proti hodnotám, které COYPU uložil do testovacího souboru.
 
 **Maximální dosažená rychlost** úseku je v inspekční kartě a v kartě *Jízdní doby*. U klasické simulace se odečte z uložené křivky rychlosti, u matice scénářů ji ukládá COYPU od commitu `9d67c0c` (`maxSpeedKmh` u každého úseku v `project.json` i v `karto/dataset.json`). Matici je po aktualizaci COYPU potřeba spustit znovu a projekt uložit, starší soubory ji nemají a karta ukáže „není v souboru COYPU“.
+
+**Kategorie tratí.** COYPU rozlišuje tratě regionální, celostátní, TEN-T a kategorie definované uživatelem. Karto čte kategorii z `line.lineCategory` v `karto/dataset.json`:
+
+- `tent` (také `TEN-T`), `national` (také `celostátní`) a `regional` (také `regionální`), bez ohledu na velikost písmen, diakritiku a oddělovače
+- vlastní kategorie: kód `custom` s názvem v `line.lineCategoryLabel` (nebo `lineCategoryName`), nebo přímo název kategorie v `lineCategory`. Barvu lze uložit do `line.lineCategoryColor` (`#RRGGBB`), jinak ji Karto odvodí z názvu.
+- prázdná hodnota nebo `none` znamená nezařazenou trať. Soubory ze starších COYPU (`national` = „celostátní/TEN-T“) se čtou jako celostátní.
+
+Barvy v režimu *podle kategorie*: TEN-T karmínová a nejsilnější, celostátní tmavě modrá, regionální modrá, vlastní kategorie vlastní barvou, nezařazené šedá. Panel *Zobrazení* má zaškrtávátko pro každou kategorii v datech. Kategorii trati ukazuje i karta *Tratě* (sloupec, filtr a řazení), inspekční karta, legenda a podtitul tisku.
 
 **Vozidla.** První vozidlo každé třídy RS1 / BEMU / Expres (podle `config/vehicleAliases.json`) se vybírá pod názvem třídy, takže jedna volba platí pro všechny tratě. Každé další vozidlo (jiné vozidlo nebo druhé vozidlo stejné třídy) se nabízí pod svým názvem, nic se nezahazuje.
 
@@ -126,7 +134,7 @@ Každá doba T_sch v mapě, kartě i tisku je tak násobkem kroku a není kratš
 
 - *Zdroj jízdních dob*: *Matice scénářů* (volí se vozidlo, zastavování, rychlostní profil a směr), nebo *Klasická simulace* (volí se jen vozidlo, ostatní je dáno simulací uloženou v souboru). Pro jednotlivou trať lze v kartě *Tratě* zvolit vlastní scénář včetně klasické simulace.
 - *Jednotný*: jedno vozidlo, zastavování a rychlostní profil pro všechny tratě.
-- *Podle kategorie tratí*: zvlášť pro celostátní a zvlášť pro regionální dráhy. Nezařazené tratě se berou jako regionální (`network.uncategorizedAs`).
+- *Podle kategorie tratí*: zvlášť pro každou kategorii tratí v datech (TEN-T, celostátní, regionální a vlastní kategorie z COYPU). Tratě TEN-T přebírají volbu celostátních a vlastní kategorie volbu regionálních drah, dokud pro ně nezvolíte vlastní. Nezařazené tratě se berou jako regionální (`network.uncategorizedAs`).
 - Nabízejí se jen vozidla, zastavování a rychlostní profily, pro které mají načtená data výsledky: vozidla s výsledkem, zastavování zvoleného vozidla (ostatní jsou přeškrtnutá) a rychlostní profily zvoleného vozidla a zastavování (bez profilů, pro které vozidlo není homologováno). Pokud volba v datech není, například po změně vozidla nebo dat, přepne se na nejbližší dostupnou. Když má volba výsledky jen u části tratí, panel to uvede („Výsledky pro tuto volbu má 12 z 20 tratí s daty“). Stejně se omezuje i vlastní scénář trati v kartě *Tratě*.
 
 **Jízdní doba mezi stanicemi (A–B):** tlačítko **A–B** pod ovládáním zoomu otevře panel. Výchozí a cílovou stanici zvolíte kliknutím v mapě nebo napsáním názvu (Esc panel zavře).
@@ -162,7 +170,7 @@ U každé jízdní doby je šipka, která ukazuje směr, pro který doba platí.
 Pohled *Síťová mapa* (přepínač *Pohled* nahoře v panelu) kreslí síť ve stylu mapy SŽ „Jízdní řád“:
 
 - bílý podklad, státní hranice jako světle šedý pás a tlumené ostatní vrstvy
-- tratě v modré SŽ: hlavní (celostátní) silně, vedlejší (regionální) slabě
+- tratě v modré SŽ: hlavní (TEN-T a celostátní) silně, vedlejší (regionální, vlastní kategorie a nezařazené) slabě
 - **elektrizované tratě s příčnými čárkami**, úzkorozchodné čárkovaně
 - oranžová čísla tratí opakovaná podél trati, při přiblížení častěji
 - stanice jako malé kroužky s tmavomodrými názvy, krajská města velkými písmeny (PRAHA, BRNO…)

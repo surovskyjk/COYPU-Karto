@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+**Kategorie tratí podle COYPU**
+
+- Karto čte nové kategorie tratí z COYPU: regionální, celostátní, TEN-T a kategorie definované uživatelem. Kód kategorie se čte bez ohledu na velikost písmen, diakritiku a oddělovače. Vlastní kategorie se čte z kódu `custom` s názvem v `lineCategoryLabel` nebo přímo z názvu, volitelně s barvou v `lineCategoryColor`. Starší soubory s kategorií „celostátní/TEN-T“ se čtou jako celostátní.
+- Scénář *Podle kategorie tratí* má skupinu pro každou kategorii v datech. TEN-T přebírá volbu celostátních a vlastní kategorie volbu regionálních drah, dokud se pro ně nezvolí jiná.
+- Panel *Zobrazení* má zaškrtávátko pro každou kategorii. Uložená nastavení starších verzí platí dál.
+- Barvy *podle kategorie*: TEN-T karmínová a nejsilnější, celostátní tmavě modrá, regionální modrá, vlastní kategorie vlastní barvou, nezařazené šedá. V síťové mapě jsou TEN-T i celostátní tratě hlavní.
+- Kategorie ukazuje karta *Tratě* (sloupec, filtr, řazení), inspekční karta, legenda a podtitul tisku. HTML export je kvůli kategoriím ve verzi kódování 4.
+
+**English summary.** Karto reads the new COYPU line categories: regional, national, TEN-T and user-defined ones (code `custom` with the name in `lineCategoryLabel`, or the name itself, with an optional `lineCategoryColor`). The composite scenario has a group per category, TEN-T following the national and user-defined categories the regional choice until set. Every category can be shown or hidden and has its own colour, TEN-T and national lines are main lines in the network view, and the lines table, hover card, legend and print subtitle name the categories.
+
 ## [0.1.1] - 2026-11-02
 
 COYPU Karto 0.1.1 přidává jízdní dobu mezi dvěma stanicemi, nabízí jen volby, pro které mají data výsledky, a ukazuje maximální rychlost úseků z matice scénářů COYPU.

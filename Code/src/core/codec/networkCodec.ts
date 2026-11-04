@@ -1,9 +1,10 @@
 // Compact deterministic encoding of a compiled network and basemap for the self-contained HTML export
 import type { BasemapFeature, BasemapLayer, BasemapLayerKey, ChainedPolyline, CompiledNetwork, DirectionKey, FileStatus, LineCategory, LineStop, NetworkLine, NetworkStation, PatternKey, ProjectedBasemap, ScheduleSettings, TierKey, TravelScenario, VehicleClass } from "../model/types.ts";
 
-export const codecVersion = 3;
+export const codecVersion = 4;
 
-const categoryCodes: LineCategory[] = ["unspecified", "regional", "national"];
+// Category codes of codec versions before 4, which stored the category as an index
+const legacyCategoryCodes: LineCategory[] = ["unspecified", "regional", "national"];
 const missingValue = -1;
 
 // Delta encode a list of integers
@@ -53,7 +54,7 @@ function timeOf(value: number, scale: number): number | null {
 }
 
 type EncodedScenario = [string, string, string, string, string, number, number, number, string, string, string, number[], string?, string?, number?, number?];
-type EncodedLine = [string, string, string, number, number, string, string, string, string, string, Record<string, [number[], number[], number[]]>, Array<[string, number, number, number, number]>, EncodedScenario[], ScheduleSettings | null, string[], number?];
+type EncodedLine = [string, string, string, string | number, number, string, string, string, string, string, Record<string, [number[], number[], number[]]>, Array<[string, number, number, number, number]>, EncodedScenario[], ScheduleSettings | null, string[], number?, (string | null)?];
 type EncodedStation = [string, string, number, number, string, number, number[], number, number];
 
 export interface EncodedNetwork {
@@ -82,7 +83,7 @@ export function encodeNetwork(network: CompiledNetwork, includeLod3: boolean): E
       for (const leg of scenario.legs) legs.push(stopIndex.get(leg.fromStopId) ?? missingValue, stopIndex.get(leg.toStopId) ?? missingValue, Math.round(leg.fromStationingKm * 1000), Math.round(leg.toStationingKm * 1000), Math.round(leg.lengthKm * 1000), millis(leg.rawRunS), millis(leg.scheduledRunS), millis(leg.dwellAtToS), millis(leg.scheduledDwellAtToS), millis(leg.maxSpeedKmh));
       return [scenario.tier, scenario.vehicleClass, scenario.pattern, scenario.direction, scenario.status, millis(scenario.rawOriginDestS), millis(scenario.scheduledOriginDestS), scenario.isLegRoundingRelaxed ? 1 : 0, scenario.vehicleName, scenario.directionLabel, `${scenario.originStopId ?? ""}|${scenario.destinationStopId ?? ""}`, legs, scenario.source, scenario.vehicleKey, scenario.vehicleIndex, millis(scenario.rawTotalRunS)];
     });
-    return [line.lineId, line.lineNumber, line.lineName, categoryCodes.indexOf(line.category), Math.round(line.lengthKm * 1000), line.sourceFile, line.status, line.travelTimesStatus, line.generatedAt, line.coypuVersion, geometry, stops, scenarios, line.scheduleSettings, line.tiers, (line.electrified ? 1 : 0) | (line.narrowGauge ? 2 : 0)];
+    return [line.lineId, line.lineNumber, line.lineName, line.category, Math.round(line.lengthKm * 1000), line.sourceFile, line.status, line.travelTimesStatus, line.generatedAt, line.coypuVersion, geometry, stops, scenarios, line.scheduleSettings, line.tiers, (line.electrified ? 1 : 0) | (line.narrowGauge ? 2 : 0), line.categoryColor];
   });
   const stations = network.stations.map((station): EncodedStation => [station.stationId, station.name, station.x, station.y, station.municipalityName, station.population ?? missingValue, station.lineIds.map((lineId) => lineIndex.get(lineId) ?? missingValue).filter((index) => index >= 0), (station.isJunction ? 1 : 0) | (station.isExStop ? 2 : 0) | (station.isSpStop ? 4 : 0), station.hubRank]);
   return { codecVersion, crs: network.crs, bbox: network.bbox, countryBbox: network.countryBbox, dataDate: network.dataDate, coypuVersions: network.coypuVersions, contentHash: network.contentHash, stations, lines };
@@ -93,7 +94,8 @@ export function decodeNetwork(encoded: EncodedNetwork): CompiledNetwork {
   const lineIds = encoded.lines.map((line) => line[0]);
   const stationIds = encoded.stations.map((station) => station[0]);
   const lines: NetworkLine[] = encoded.lines.map((encodedLine) => {
-    const [lineId, lineNumber, lineName, categoryIndex, lengthM, sourceFile, status, travelTimesStatus, generatedAt, coypuVersion, geometry, encodedStops, encodedScenarios, scheduleSettings, tiers, flags = 0] = encodedLine;
+    const [lineId, lineNumber, lineName, encodedCategory, lengthM, sourceFile, status, travelTimesStatus, generatedAt, coypuVersion, geometry, encodedStops, encodedScenarios, scheduleSettings, tiers, flags = 0, categoryColor = null] = encodedLine;
+    const category: LineCategory = typeof encodedCategory === "number" ? legacyCategoryCodes[encodedCategory] ?? "unspecified" : (encodedCategory as LineCategory);
     const lod2 = decodePolyline(geometry["lod2"] as [number[], number[], number[]]);
     const stops: LineStop[] = encodedStops.map(([stopId, stationIndex, stationingM, dwellS, flags]) => ({ stopId, stationId: stationIds[stationIndex] ?? "", stopName: "", stationingKm: stationingM / 1000, dwellTimeS: dwellS, stopInOs: (flags & 1) !== 0, stopInSp: (flags & 2) !== 0, stopInEx: (flags & 4) !== 0 }));
     const stopIdAt = (index: number) => (encodedStops[index] as [string, number, number, number, number] | undefined)?.[0] ?? "";
@@ -110,7 +112,7 @@ export function decodeNetwork(encoded: EncodedNetwork): CompiledNetwork {
       const scenarioKey = scenarioSource === "classical" ? `classical|${vehicleKey}` : `matrix|${tier}|${vehicleKey}|${pattern}|${direction}`;
       return { scenarioKey, source: scenarioSource, tier: tier as TierKey, vehicleClass: vehicleClass as VehicleClass, vehicleKey, vehicleIndex, vehicleName, pattern: pattern as PatternKey, direction: direction as DirectionKey, status: scenarioStatus, directionLabel, originStopId: originStopId || null, destinationStopId: destinationStopId || null, rawTotalRunS: timeOf(rawTotal, scale), rawOriginDestS: timeOf(rawOd, scale), scheduledOriginDestS: timeOf(scheduledOd, scale), isLegRoundingRelaxed: relaxed === 1, legs: decodedLegs };
     });
-    return { lineId, lineNumber, lineName, category: categoryCodes[categoryIndex] ?? "unspecified", lengthKm: lengthM / 1000, sourceFile, status: status as FileStatus, travelTimesStatus, generatedAt, coypuVersion, geometry: { lod1: decodePolyline(geometry["lod1"] as [number[], number[], number[]]), lod2, lod3: geometry["lod3"] ? decodePolyline(geometry["lod3"]) : lod2 }, stops, scenarios, scheduleSettings, tiers: tiers as TierKey[], electrified: (flags & 1) !== 0, narrowGauge: (flags & 2) !== 0 };
+    return { lineId, lineNumber, lineName, category, categoryColor, lengthKm: lengthM / 1000, sourceFile, status: status as FileStatus, travelTimesStatus, generatedAt, coypuVersion, geometry: { lod1: decodePolyline(geometry["lod1"] as [number[], number[], number[]]), lod2, lod3: geometry["lod3"] ? decodePolyline(geometry["lod3"]) : lod2 }, stops, scenarios, scheduleSettings, tiers: tiers as TierKey[], electrified: (flags & 1) !== 0, narrowGauge: (flags & 2) !== 0 };
   });
   const stations: NetworkStation[] = encoded.stations.map(([stationId, name, x, y, municipalityName, population, lineIndexes, flags, hubRank]) => ({ stationId, name, x, y, municipalityName, population: population === missingValue ? null : population, lineIds: lineIndexes.map((index) => lineIds[index] ?? ""), isJunction: (flags & 1) !== 0, isExStop: (flags & 2) !== 0, isSpStop: (flags & 4) !== 0, hubRank }));
   const stationNames = new Map(stations.map((station) => [station.stationId, station.name]));
