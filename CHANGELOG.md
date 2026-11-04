@@ -1,6 +1,14 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.2] - 2026-11-04
+
+COYPU Karto 0.1.2 čte nové kategorie tratí z COYPU: regionální, celostátní, TEN-T a kategorie definované uživatelem.
+
+**Stažení**
+
+- `COYPU-Karto-0.1.2-win-x64.zip`: pro Windows 10/11 x64. Obsahuje vlastní Node.js, nic se neinstaluje. Rozbalte, vložte soubory `.coypu` do `Data\CZ` a spusťte `Code\Karto.cmd`. Při aktualizaci stačí archiv rozbalit přes starou složku, data a nastavení zůstanou.
+- `COYPU-Karto-0.1.2-portable.zip`: pro Windows, macOS i Linux s nainstalovaným Node.js 22.18 nebo novějším. Spouští se `Code/Karto.cmd` nebo `Code/karto.sh`.
+- `SHA256SUMS.txt`: kontrolní součty obou archivů.
 
 **Kategorie tratí podle COYPU**
 
@@ -10,7 +18,7 @@
 - Barvy *podle kategorie*: TEN-T karmínová a nejsilnější, celostátní tmavě modrá, regionální modrá, vlastní kategorie vlastní barvou, nezařazené šedá. V síťové mapě jsou TEN-T i celostátní tratě hlavní.
 - Kategorie ukazuje karta *Tratě* (sloupec, filtr, řazení), inspekční karta, legenda a podtitul tisku. HTML export je kvůli kategoriím ve verzi kódování 4.
 
-**English summary.** Karto reads the new COYPU line categories: regional, national, TEN-T and user-defined ones (code `custom` with the name in `lineCategoryLabel`, or the name itself, with an optional `lineCategoryColor`). The composite scenario has a group per category, TEN-T following the national and user-defined categories the regional choice until set. Every category can be shown or hidden and has its own colour, TEN-T and national lines are main lines in the network view, and the lines table, hover card, legend and print subtitle name the categories.
+**English summary.** COYPU Karto 0.1.2. Karto reads the new COYPU line categories: regional, national, TEN-T and user-defined ones (code `custom` with the name in `lineCategoryLabel`, or the name itself, with an optional `lineCategoryColor`). The composite scenario has a group per category, TEN-T following the national and user-defined categories the regional choice until set. Every category can be shown or hidden and has its own colour, TEN-T and national lines are main lines in the network view, and the lines table, hover card, legend and print subtitle name the categories.
 
 ## [0.1.1] - 2026-11-02
 
