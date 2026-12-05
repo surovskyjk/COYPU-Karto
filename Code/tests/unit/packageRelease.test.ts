@@ -1,9 +1,9 @@
-// Release packaging tests: excluded paths, version consistency, changelog sections and byte-identical archives
+// Release packaging tests: excluded paths, version consistency, changelog sections, basemap notice and byte-identical archives
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { changelogSection, checkVersions, isExcludedPath, sha256Hex, zipEntries } from "../../tools/packageRelease.ts";
+import { basemapNotice, basemapSources, changelogSection, checkVersions, isExcludedPath, sha256Hex, zipEntries } from "../../tools/packageRelease.ts";
 import { kartoVersion } from "../../src/host/version.ts";
 import { codeFolder } from "./helpers.ts";
 
@@ -30,6 +30,18 @@ describe("release packaging", () => {
     expect(changelogSection(changelog, "0.2.0")).toBe("New.");
     expect(() => changelogSection(changelog, "0.3.0")).toThrow();
     expect(changelogSection(readFileSync(join(codeFolder, "../CHANGELOG.md"), "utf8"), kartoVersion)).toContain("COYPU Karto");
+  });
+
+  it("credits the bundled basemap with the sources and licences its layers record", () => {
+    const sources = basemapSources();
+    expect(sources.length).toBeGreaterThan(0);
+    const notice = basemapNotice(sources).join("\n");
+    for (const source of sources) expect(notice).toContain(source);
+    expect(notice).toContain("Open Database License");
+    expect(notice).toContain("https://creativecommons.org/licenses/by/4.0/");
+    expect(notice).not.toContain("Natural Earth");
+    expect(basemapNotice(["Natural Earth 1:10m"]).join("\n")).toContain("naturalearthdata.com");
+    expect(() => basemapNotice([])).toThrow();
   });
 
   it("writes byte-identical archives with sorted entries and Unix permissions", () => {
