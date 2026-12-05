@@ -4,6 +4,11 @@ COYPU Karto vytváří kartografické mapy jízdních dob na české železničn
 
 COYPU Karto builds cartographic travel time maps of the Czech railway network from COYPU projects: an interactive local application, vector PDF, high-DPI PNG and a self-contained HTML map for WordPress (Elementor).
 
+## Documentation / Dokumentace
+
+The user manual, in English and Czech, is in [docs/manual](docs/manual/README.md). /
+Uživatelská příručka v angličtině a češtině je v [docs/manual](docs/manual/README.md).
+
 ## Workspace
 
 ```
@@ -32,3 +37,21 @@ Release packages are built by GitHub Actions from a tagged commit:
 - archives are reproducible and contain only runtime dependencies
 - the staged files are scanned for secrets
 - the bundled Node.js is the official build, verified by SHA-256
+
+## Licence and data sources / Licence a zdroje dat
+
+The source code is licensed under the [MIT License](LICENSE). Bundled third-party material keeps its own licence. Every release package lists it in `THIRD_PARTY_NOTICES.txt`:
+
+- **Basemap data** (`Code/assets/basemap`): administrative units © ČÚZK, INSPIRE, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); rivers and highways © OpenStreetMap contributors, under the [Open Database License](https://www.openstreetmap.org/copyright), extracted from an [Overture Maps](https://docs.overturemaps.org/attribution/) release. The source of each layer is recorded in `basemap.json`.
+- **Fonts** (`Code/assets/fonts`): Barlow Semi Condensed, under the SIL Open Font License 1.1.
+- **Runtime dependencies**: under their own licences, which are listed in the notices file.
+
+Maps produced by COYPU Karto credit these sources in the print footer, under the legend of the application and in the HTML export. Keep that credit when you publish a map.
+
+Zdrojový kód je pod [licencí MIT](LICENSE). Přibalené materiály třetích stran mají vlastní licence a každý balíček vydání je uvádí v `THIRD_PARTY_NOTICES.txt`:
+
+- Podkladová mapa: správní jednotky © ČÚZK, INSPIRE (CC BY 4.0); řeky a dálnice © přispěvatelé OpenStreetMap (ODbL), převzaté z vydání Overture Maps.
+- Písma: Barlow Semi Condensed (SIL OFL 1.1).
+- Běhové závislosti: jejich vlastní licence.
+
+Mapy z COYPU Karto uvádějí tyto zdroje v patičce tisku, pod legendou aplikace a v HTML exportu. Při zveřejnění mapy uvedení zdrojů ponechte.

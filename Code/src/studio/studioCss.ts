@@ -33,6 +33,7 @@ html,body{margin:0;height:100%;background:${uiTokens.panel};color:${palette.ink}
 .studioInput{width:100%;height:28px;border:1px solid ${uiTokens.controlRule};background:#fff;font:400 12.5px ${fontFamily};padding:0 6px;box-sizing:border-box;border-radius:0;color:${palette.ink}}
 .studioInput:focus-visible{outline:2px solid ${uiTokens.accent};outline-offset:-1px}
 .studioRow2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.studioCredit{margin-top:10px;font-size:10px;line-height:1.4;color:${uiTokens.muted}}
 .studioStatus{margin-top:8px;font-size:12px;color:${uiTokens.muted};white-space:pre-wrap;word-break:break-word}
 .studioStatus.isError{color:${uiTokens.error}}
 .studioStatus a{color:${uiTokens.accent}}

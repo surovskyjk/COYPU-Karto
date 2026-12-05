@@ -203,6 +203,7 @@ class Studio {
   private renderLegend(scene: Scene): void {
     this.legendHost.innerHTML = "";
     this.legendHost.append(h("div", { className: "kartoSection" }, [h("div", { className: "kartoSectionTitle", text: this.translator.t("panelLegend") }), buildLegendView(buildLegend(this.network, scene, this.scenario, this.display, this.translator))]));
+    this.legendHost.append(h("div", { className: "studioCredit", text: ["© OpenStreetMap contributors", ...this.basemap.sources].join(" · ") }));
   }
 
   // Switch the visible tab

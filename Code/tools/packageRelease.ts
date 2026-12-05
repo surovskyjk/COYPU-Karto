@@ -132,6 +132,28 @@ function packageLicenseText(folder: string): string {
   return candidate ? readFileSync(join(codeRoot, folder, candidate), "utf8").trim() : "";
 }
 
+// Licence references of the data sources a basemap layer can name
+const basemapLicences: ReadonlyArray<[RegExp, string]> = [
+  [/OpenStreetMap|ODbL/i, "OpenStreetMap data: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright"],
+  [/Overture/i, "Overture Maps Foundation releases, attribution and licences: https://docs.overturemaps.org/attribution/"],
+  [/CC BY 4\.0/i, "Creative Commons Attribution 4.0 International (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/"],
+  [/Natural Earth/i, "Natural Earth, public domain: https://www.naturalearthdata.com/about/terms-of-use/"],
+];
+
+// Distinct data sources recorded in the layers of the bundled basemap
+export function basemapSources(): string[] {
+  const basemap = JSON.parse(readFileSync(join(codeRoot, "assets/basemap/basemap.json"), "utf8")) as { layers: Array<{ source?: string }> | Record<string, { source?: string }> };
+  const layers = Array.isArray(basemap.layers) ? basemap.layers : Object.values(basemap.layers);
+  return [...new Set(layers.map((layer) => layer.source ?? "").filter((source) => source.length > 0))];
+}
+
+// Notice section of the basemap data, naming each source and the licence it is used under
+export function basemapNotice(sources: readonly string[]): string[] {
+  if (sources.length === 0) throw new Error("the bundled basemap names no data source");
+  const licences = basemapLicences.filter(([pattern]) => sources.some((source) => pattern.test(source))).map(([, text]) => text);
+  return [`${"=".repeat(72)}`, "Basemap data (Code/assets/basemap/basemap.json)", "", ...sources.map((source) => `- ${source}`), "", ...licences, ""];
+}
+
 // Notices of every bundled third-party component with its license text
 function thirdPartyNotices(nodeLicense: string | null): string {
   const sections: string[] = ["COYPU Karto bundles the following third-party components.", ""];
@@ -140,7 +162,7 @@ function thirdPartyNotices(nodeLicense: string | null): string {
     sections.push(`${"=".repeat(72)}`, `${manifest.name} ${manifest.version} (${manifest.license ?? "see license text"})`, "", packageLicenseText(folder) || "No license file is included in the package.", "");
   }
   sections.push(`${"=".repeat(72)}`, "Barlow Semi Condensed fonts (SIL Open Font License 1.1)", "", readFileSync(join(codeRoot, "assets/fonts/OFL.txt"), "utf8").trim(), "");
-  sections.push(`${"=".repeat(72)}`, "Basemap: Natural Earth 1:10m and admin-1 (public domain), naturalearthdata.com", "");
+  sections.push(...basemapNotice(basemapSources()));
   if (nodeLicense) sections.push(`${"=".repeat(72)}`, `Node.js ${nodeRuntime.version} runtime (runtime/node/node.exe, MIT and bundled licenses)`, "", nodeLicense.trim(), "");
   return `${sections.join("\n")}\n`;
 }

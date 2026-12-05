@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+- `THIRD_PARTY_NOTICES.txt` v balíčcích uváděl podkladovou mapu chybně jako Natural Earth (volné dílo). Oznámení se nyní sestavuje ze zdrojů zapsaných ve vrstvách podkladové mapy: ČÚZK INSPIRE (CC BY 4.0) a OpenStreetMap (ODbL) prostřednictvím Overture Maps, s odkazy na licence.
+- Aplikace uvádí zdroje mapových dat pod legendou, stejně jako tisk a HTML export.
+- README popisuje licenci kódu a zdroje dat.
+
+**English summary.** The `THIRD_PARTY_NOTICES.txt` of the packages wrongly named the basemap as Natural Earth (public domain). The notice is now built from the sources recorded in the basemap layers: ČÚZK INSPIRE (CC BY 4.0) and OpenStreetMap (ODbL) through Overture Maps, with licence links. The application credits the map data under its legend, as prints and the HTML export already did. The README describes the code licence and the data sources.
+
 ## [0.1.2] - 2026-11-04
 
 COYPU Karto 0.1.2 čte nové kategorie tratí z COYPU: regionální, celostátní, TEN-T a kategorie definované uživatelem.
