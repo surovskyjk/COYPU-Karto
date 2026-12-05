@@ -4,6 +4,11 @@ COYPU Karto vytváří kartografické mapy jízdních dob na české železničn
 
 COYPU Karto builds cartographic travel time maps of the Czech railway network from COYPU projects: an interactive local application, vector PDF, high-DPI PNG and a self-contained HTML map for WordPress (Elementor).
 
+## Documentation / Dokumentace
+
+The user manual, in English and Czech, is in [docs/manual](docs/manual/README.md). /
+Uživatelská příručka v angličtině a češtině je v [docs/manual](docs/manual/README.md).
+
 ## Workspace
 
 ```
