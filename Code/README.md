@@ -18,7 +18,7 @@ Hotové balíčky jsou na stránce **Releases** repozitáře (<https://github.co
 
 **Postup:**
 
-1. Stáhněte archiv a ověřte kontrolní součet. V PowerShellu: `Get-FileHash .\COYPU-Karto-0.1.2-win-x64.zip`. Hodnota se musí shodovat s řádkem v `SHA256SUMS.txt`.
+1. Stáhněte archiv a ověřte kontrolní součet. V PowerShellu: `Get-FileHash .\COYPU-Karto-0.1.3-win-x64.zip`. Hodnota se musí shodovat s řádkem v `SHA256SUMS.txt`.
 2. Pokud Windows u staženého archivu hlásí původ z internetu, otevřete *Vlastnosti* archivu a zaškrtněte *Odblokovat*.
 3. Rozbalte archiv kamkoli, například do `Dokumenty\COYPU Karto`.
 4. Soubory `.coypu` vložte do `Data\CZ`.
