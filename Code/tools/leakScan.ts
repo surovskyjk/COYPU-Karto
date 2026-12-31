@@ -5,7 +5,7 @@ import { basename, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
-const binaryExtensions = new Set([".coypu", ".woff2", ".woff", ".png", ".pdf", ".zip", ".ico", ".jpg", ".exe", ".dll", ".node", ".wasm"]);
+const binaryExtensions = new Set([".coypu", ".woff2", ".woff", ".ttf", ".png", ".pdf", ".zip", ".ico", ".jpg", ".exe", ".dll", ".node", ".wasm"]);
 const maxScannedBytes = 4 * 1024 * 1024;
 
 const forbiddenNames: RegExp[] = [

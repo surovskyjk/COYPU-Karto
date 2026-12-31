@@ -15,7 +15,7 @@ import type { ScenarioState } from "../core/scenarioResolver.ts";
 import { buildSearchIndex } from "../core/search.ts";
 import type { SearchEntry } from "../core/search.ts";
 import { buildControlsPanel } from "../viewer/controlsPanel.ts";
-import { fieldRow, h, segmented, selectBox } from "../viewer/dom.ts";
+import { fieldRow, h, segmented, selectBox, withIcon } from "../viewer/dom.ts";
 import { fontFaceCss, preloadFonts } from "../viewer/fontFaceCss.ts";
 import { buildLegendView } from "../viewer/legendView.ts";
 import { MapView } from "../viewer/mapView.ts";
@@ -24,6 +24,7 @@ import { viewerCss } from "../viewer/viewerCss.ts";
 import { LinesTable } from "./linesTable.ts";
 import type { LinesTableContext } from "./linesTable.ts";
 import { studioCss } from "./studioCss.ts";
+import { studioIcons } from "./studioIcons.ts";
 import { TravelTimesView } from "./travelTimesView.ts";
 
 interface HostState {
@@ -154,7 +155,7 @@ class Studio {
     const crsSelect = selectBox(this.state.crsOptions.map((option): [string, string] => [option.code, `${option.code} · ${option.name}`]), this.state.config.crsCode, (value) => void this.changeCrs(value));
     crsSelect.title = t("fieldCrs");
     const header = h("header", { className: "studioHeader" }, [
-      h("div", { className: "studioBrand" }, [h("span", { className: "studioBrandName", text: t("appTitle") }), h("span", { className: "studioBrandSub", text: t("appSubtitle") })]),
+      h("div", { className: "studioBrand" }, [h("span", { className: "studioBrandLogo" }), h("span", { className: "studioBrandName" }, [h("b", { text: "COYPU" }), " Karto"]), h("span", { className: "studioBrandSub", text: t("appSubtitle") })]),
       tabs,
       h("div", { className: "studioHeaderRight" }, [buildSearchBox(this.translator, () => this.searchIndex, (entry) => { this.showTab("map"); this.mapView.zoomToBbox(entry.bbox); }), crsSelect, languageSelect]),
     ]);
@@ -167,7 +168,7 @@ class Studio {
       main.append(pane);
     }
     root.append(h("div", { className: "studio" }, [header, h("div", { className: "studioBody" }, [side, main])]), this.toast);
-    this.mapView = new MapView(this.panes.get("map") as HTMLDivElement, { translator: this.translator, lodThresholds: this.state.config.lod, styleHost: document.body });
+    this.mapView = new MapView(this.panes.get("map") as HTMLDivElement, { translator: this.translator, lodThresholds: this.state.config.lod, styleHost: document.body, icons: studioIcons });
     this.mapView.onSceneChange((scene) => this.renderLegend(scene));
     this.buildPrintPane(this.panes.get("print") as HTMLDivElement);
     this.buildHtmlPane(this.panes.get("html") as HTMLDivElement);
@@ -299,11 +300,11 @@ class Studio {
         inset.size = value as InsetSize;
         changed();
       });
-      const remove = defaultTitles[inset.key] ? h("span") : h("button", { className: "studioIconButton", text: "✕", attributes: { type: "button", title: t("insetRemove"), "aria-label": t("insetRemove") }, onClick: () => {
+      const remove = defaultTitles[inset.key] ? h("span") : withIcon(h("button", { className: "studioIconButton", text: "✕", attributes: { type: "button", title: t("insetRemove"), "aria-label": t("insetRemove") }, onClick: () => {
         insets.splice(index, 1);
         this.renderInsets();
         changed();
-      } });
+      } }), studioIcons.close);
       this.insetsHost.append(h("div", { className: "studioInsetRow" }, [enabled, title, corner, size, remove]));
     });
     this.insetsHost.append(h("button", { className: "studioButton isSecondary", text: t("insetAdd"), attributes: { type: "button" }, onClick: () => {
@@ -353,7 +354,7 @@ class Studio {
       this.insetsHost,
       h("div", {}, [
         h("button", { className: "studioButton", text: t("printExportPdf"), attributes: { type: "button" }, onClick: () => void this.exportPrint("pdf") }),
-        h("button", { className: "studioButton", text: t("printExportPng"), attributes: { type: "button" }, onClick: () => void this.exportPrint("png") }),
+        h("button", { className: "studioButton isSecondary", text: t("printExportPng"), attributes: { type: "button" }, onClick: () => void this.exportPrint("png") }),
       ]),
     ]);
     this.printStatus = h("div", { className: "studioStatus", attributes: { "aria-live": "polite" } });

@@ -62,3 +62,14 @@ export function segmented(options: Array<[string, string]>, value: string, onCha
 export function fieldRow(label: string, control: Node): HTMLLabelElement {
   return h("label", { className: "kartoField" }, [h("span", { className: "kartoFieldLabel", text: label }), control]);
 }
+
+// Icon markup of the viewer buttons, the exported map has none and shows plain characters
+export type ViewerIcons = Record<"zoomIn" | "zoomOut" | "zoomFit" | "swap" | "close", string>;
+
+// Replace the character of a button by an icon hidden from screen readers, which read the label of the button
+export function withIcon(button: HTMLButtonElement, icon: string | undefined): HTMLButtonElement {
+  if (!icon) return button;
+  button.innerHTML = icon;
+  button.firstElementChild?.setAttribute("aria-hidden", "true");
+  return button;
+}
