@@ -3,8 +3,9 @@ import type { MessageKey, Translator } from "../core/i18n/i18n.ts";
 import type { CompiledNetwork, DirectionKey, NetworkLine, PatternKey, TierKey, TravelScenario } from "../core/model/types.ts";
 import { patternKeys, tierKeys } from "../core/model/types.ts";
 import { compareNatural } from "../core/text.ts";
-import { formatDuration, roundHalfEven } from "../core/travelTimes.ts";
+import { roundHalfEven } from "../core/travelTimes.ts";
 import { h, segmented, selectBox } from "../viewer/dom.ts";
+import { formatRunningTime, runningTimeUnit } from "./studioTexts.ts";
 
 export interface TravelTimesContext {
   translator: Translator;
@@ -95,12 +96,17 @@ export class TravelTimesView {
   // Caption of a stop of a line as COYPU writes it, its name or its stationing
   private stopCaption(line: NetworkLine, stopId: string): string {
     const stop = line.stops.find((candidate) => candidate.stopId === stopId);
-    return stop ? stop.stopName || stop.stationingKm.toFixed(3) : stopId;
+    return stop ? stop.stopName || this.context.translator.t("timesPlace", { km: this.context.translator.formatDecimal(stop.stationingKm, 3) }) : stopId;
   }
 
   // Display text of a stored time, the COYPU no data text when missing
-  private timeText(seconds: number | null): string {
-    return seconds === null ? this.context.translator.t("timesNoData") : formatDuration(seconds);
+  private timeText(seconds: number | null, hasHours: boolean): string {
+    return seconds === null ? this.context.translator.t("timesNoData") : formatRunningTime(seconds, hasHours);
+  }
+
+  // Display text of a stored time standing alone with its unit
+  private timeValue(seconds: number | null): string {
+    return seconds === null ? this.context.translator.t("timesNoData") : this.context.translator.formatTimeValue(seconds);
   }
 
   // Text of a result that has no times, from its COYPU status
@@ -171,13 +177,16 @@ export class TravelTimesView {
       for (const pattern of patternKeys) if (scenarios.some((scenario) => scenario.vehicleIndex === vehicleIndex && scenario.pattern === pattern)) rows.push({ vehicleIndex, vehicleName, pattern });
     }
     const cellOf = (vehicleIndex: number, pattern: PatternKey, tier: TierKey) => scenarios.find((scenario) => scenario.vehicleIndex === vehicleIndex && scenario.pattern === pattern && scenario.tier === tier && scenario.direction === this.direction);
+    const cellSeconds = (scenario: TravelScenario) => (this.valueMode === "raw" ? scenario.rawOriginDestS : scenario.scheduledOriginDestS);
+    const matrixUnit = runningTimeUnit(Math.max(0, ...scenarios.filter((scenario) => scenario.direction === this.direction && scenario.status === "ok").map((scenario) => cellSeconds(scenario) ?? 0)));
+    const hasHours = matrixUnit === "h:min:s";
     if (!this.selectedCell || !cellOf(this.selectedCell.vehicleIndex, this.selectedCell.pattern, this.selectedCell.tier)) this.selectedCell = null;
-    const head = h("thead", {}, [h("tr", {}, [h("th", { text: "" }), ...tiers.map((tier) => h("th", { className: "isNumber", text: t(`tier${tier}` as MessageKey).split(" ")[0] ?? tier }))])]);
+    const head = h("thead", {}, [h("tr", {}, [h("th", { text: `${t(this.valueMode === "raw" ? "timesValueRaw" : "timesValueScheduled")} [${matrixUnit}]` }), ...tiers.map((tier) => h("th", { className: "isNumber", text: t(`tier${tier}` as MessageKey).split(" ")[0] ?? tier }))])]);
     const body = h("tbody");
     for (const row of rows) {
       const cells = tiers.map((tier) => {
         const scenario = cellOf(row.vehicleIndex, row.pattern, tier);
-        const value = !scenario ? "-" : scenario.status !== "ok" ? this.statusText(scenario.status) : this.timeText(this.valueMode === "raw" ? scenario.rawOriginDestS : scenario.scheduledOriginDestS);
+        const value = !scenario ? "–" : scenario.status !== "ok" ? this.statusText(scenario.status) : this.timeText(cellSeconds(scenario), hasHours);
         const isSelected = this.selectedCell?.vehicleIndex === row.vehicleIndex && this.selectedCell.pattern === row.pattern && this.selectedCell.tier === tier;
         const button = h("button", { className: `studioMatrixCell${isSelected ? " isSelected" : ""}`, text: value, attributes: { type: "button", "data-tier": tier, "data-vehicle": String(row.vehicleIndex), "data-pattern": row.pattern } });
         button.disabled = !scenario;
@@ -204,28 +213,30 @@ export class TravelTimesView {
   // Legs of one result with length, raw and timetable time, dwell, timetable dwell and highest speed, the destination dwell left out like in COYPU
   private legsTable(line: NetworkLine, scenario: TravelScenario): HTMLElement {
     const t = this.context.translator.t;
-    const head = h("thead", {}, [h("tr", {}, [t("timesColSegment"), t("timesColLength"), t("timesColRaw"), t("timesColScheduled"), t("timesColDwell"), t("timesColScheduledDwell"), t("timesColMaxSpeed")].map((title, index) => h("th", { className: index > 0 ? "isNumber" : "", text: title })))]);
+    const rawTotal = scenario.legs.reduce((sum, leg) => sum + (leg.rawRunS ?? 0), 0);
+    const scheduledTotal = scenario.scheduledOriginDestS === null ? null : scenario.legs.reduce((sum, leg) => sum + (leg.scheduledRunS ?? 0), 0);
+    const unit = runningTimeUnit(Math.max(rawTotal, scheduledTotal ?? 0));
+    const hasHours = unit === "h:min:s";
+    const head = h("thead", {}, [h("tr", {}, [t("timesColSegment"), t("timesColLength"), t("timesColRaw", { unit }), t("timesColScheduled", { unit }), t("timesColDwell"), t("timesColScheduledDwell"), t("timesColMaxSpeed")].map((title, index) => h("th", { className: index > 0 ? "isNumber" : "", text: title })))]);
     const body = h("tbody");
     scenario.legs.forEach((leg, index) => {
       const isLast = index === scenario.legs.length - 1;
       body.append(h("tr", {}, [
         h("td", { text: `${this.stopCaption(line, leg.fromStopId)} → ${this.stopCaption(line, leg.toStopId)}` }),
-        h("td", { className: "isNumber", text: leg.lengthKm.toFixed(3) }),
-        h("td", { className: "isNumber", text: this.timeText(leg.rawRunS) }),
-        h("td", { className: "isNumber", text: this.timeText(leg.scheduledRunS) }),
+        h("td", { className: "isNumber", text: this.context.translator.formatDecimal(leg.lengthKm, 3) }),
+        h("td", { className: "isNumber", text: this.timeText(leg.rawRunS, hasHours) }),
+        h("td", { className: "isNumber", text: this.timeText(leg.scheduledRunS, hasHours) }),
         h("td", { className: "isNumber", text: isLast ? "–" : halfEven(leg.dwellAtToS) }),
         h("td", { className: "isNumber", text: isLast ? "–" : halfEven(leg.scheduledDwellAtToS) }),
         h("td", { className: "isNumber", text: halfEven(leg.maxSpeedKmh) }),
       ]));
     });
     if (scenario.legs.length > 0) {
-      const rawTotal = scenario.legs.reduce((sum, leg) => sum + (leg.rawRunS ?? 0), 0);
-      const scheduledTotal = scenario.scheduledOriginDestS === null ? null : scenario.legs.reduce((sum, leg) => sum + (leg.scheduledRunS ?? 0), 0);
       body.append(h("tr", { className: "isTotal" }, [
         h("td", { text: t("timesTotal") }),
-        h("td", { className: "isNumber", text: scenario.legs.reduce((sum, leg) => sum + leg.lengthKm, 0).toFixed(3) }),
-        h("td", { className: "isNumber", text: this.timeText(rawTotal) }),
-        h("td", { className: "isNumber", text: this.timeText(scheduledTotal) }),
+        h("td", { className: "isNumber", text: this.context.translator.formatDecimal(scenario.legs.reduce((sum, leg) => sum + leg.lengthKm, 0), 3) }),
+        h("td", { className: "isNumber", text: this.timeText(rawTotal, hasHours) }),
+        h("td", { className: "isNumber", text: this.timeText(scheduledTotal, hasHours) }),
         h("td", { className: "isNumber", text: halfEven(scenario.legs.slice(0, -1).reduce((sum, leg) => sum + leg.dwellAtToS, 0)) }),
         h("td", { className: "isNumber", text: scheduledTotal === null ? "–" : halfEven(scenario.legs.slice(0, -1).reduce((sum, leg) => sum + (leg.scheduledDwellAtToS ?? 0), 0)) }),
         h("td", { className: "isNumber", text: halfEven(scenario.legs.some((leg) => leg.maxSpeedKmh === null) ? null : Math.max(...scenario.legs.map((leg) => leg.maxSpeedKmh as number))) }),
@@ -244,12 +255,12 @@ export class TravelTimesView {
     }
     const run = runs.find((candidate) => candidate.vehicleIndex === this.classicalVehicle) ?? (runs[0] as TravelScenario);
     this.classicalVehicle = run.vehicleIndex;
-    const vehicleSelect = selectBox(runs.map((candidate): [string, string] => [String(candidate.vehicleIndex), `${t("fieldVehicle")} ${candidate.vehicleIndex + 1} — ${candidate.vehicleName}`]), String(run.vehicleIndex), (value) => {
+    const vehicleSelect = selectBox(runs.map((candidate): [string, string] => [String(candidate.vehicleIndex), `${t("fieldVehicle")} ${candidate.vehicleIndex + 1}: ${candidate.vehicleName}`]), String(run.vehicleIndex), (value) => {
       this.classicalVehicle = Number(value);
       this.render();
     });
     this.root.append(h("div", { className: "studioToolbar" }, [h("label", { className: "studioToolbarField isWide" }, [h("span", { text: t("fieldVehicle") }), vehicleSelect])]));
-    const patternDirection = `${t("timesPattern")} ${run.pattern} · ${t(run.direction === "reverse" ? "timesReverse" : "timesForward")}`;
+    const patternDirection = `${t("timesPattern")} ${run.pattern}, ${t(run.direction === "reverse" ? "directionReverseShort" : "directionForwardShort")}`;
     this.root.append(h("div", { className: "studioCellInfo", text: [t(`tier${run.tier}` as MessageKey), run.directionLabel].filter((part) => part.length > 0).join(" · ") }));
     if (run.status !== "ok") {
       this.root.append(h("p", { className: "studioEmpty", text: this.statusText(run.status) }));
@@ -257,16 +268,18 @@ export class TravelTimesView {
     }
     const card = (caption: string, value: string, note: string) => h("div", { className: "studioCard" }, [h("div", { className: "studioCardValue", text: value }), h("div", { className: "studioCardCaption", text: caption }), note ? h("div", { className: "studioCardNote", text: note }) : null]);
     this.root.append(h("div", { className: "studioCards" }, [
-      card(t("timesTotalRun"), this.timeText(run.rawTotalRunS), ""),
-      card(t("timesOriginDest"), this.timeText(run.rawOriginDestS), patternDirection),
-      card(t("timesScheduledOriginDest"), this.timeText(run.scheduledOriginDestS), patternDirection),
+      card(t("timesTotalRun"), this.timeValue(run.rawTotalRunS), ""),
+      card(t("timesOriginDest"), this.timeValue(run.rawOriginDestS), patternDirection),
+      card(t("timesScheduledOriginDest"), this.timeValue(run.scheduledOriginDestS), patternDirection),
     ]));
     this.root.append(h("div", { className: "studioH2 isSpaced", text: t("timesInterstation") }));
-    const head = h("thead", {}, [h("tr", {}, [h("th", { text: t("timesColSegment") }), h("th", { className: "isNumber", text: t("timesColTravel") }), h("th", { className: "isNumber", text: t("timesColScheduled") }), h("th", { className: "isNumber", text: t("timesColMaxSpeed") })])]);
+    const unit = runningTimeUnit(Math.max(0, ...run.legs.map((leg) => Math.max(leg.rawRunS ?? 0, leg.scheduledRunS ?? 0))));
+    const hasHours = unit === "h:min:s";
+    const head = h("thead", {}, [h("tr", {}, [h("th", { text: t("timesColSegment") }), h("th", { className: "isNumber", text: t("timesColTravel", { unit }) }), h("th", { className: "isNumber", text: t("timesColScheduled", { unit }) }), h("th", { className: "isNumber", text: t("timesColMaxSpeed") })])]);
     const body = h("tbody", {}, run.legs.map((leg) => h("tr", {}, [
       h("td", { text: `${this.stopCaption(line, leg.fromStopId)} → ${this.stopCaption(line, leg.toStopId)}` }),
-      h("td", { className: "isNumber", text: this.timeText(leg.rawRunS) }),
-      h("td", { className: "isNumber", text: this.timeText(leg.scheduledRunS) }),
+      h("td", { className: "isNumber", text: this.timeText(leg.rawRunS, hasHours) }),
+      h("td", { className: "isNumber", text: this.timeText(leg.scheduledRunS, hasHours) }),
       h("td", { className: "isNumber", text: halfEven(leg.maxSpeedKmh) }),
     ])));
     this.root.append(h("div", { className: "studioTableScroll isCompact" }, [h("table", { className: "studioTable studioLegs" }, [head, body])]));

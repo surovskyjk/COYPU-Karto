@@ -15,10 +15,10 @@ language of the studio.
 |---|---|---|
 | **Paper** | A4, A3, A2, A1, A0 | A3 |
 | **Orientation** | **Landscape**, **Portrait** | **Landscape** |
-| **Map scale** | **Fit to extent**: the scale is chosen so that the extent fits the map field, then rounded to a "nice" scale. **Fixed**: the scale chosen in the list below. | **Fit to extent** |
-| **Fixed** | 1 : 50 000 to 1 : 5 000 000 | 1 : 1 000 000 |
-| **Level of detail** | **Automatic from scale**, LOD 1, LOD 2, LOD 3 | **Automatic from scale** |
-| **Legend** | the corner of the legend: ↙, ↘, ↖, ↗ | ↙ (bottom left) |
+| **Map scale** | **By extent**: the scale is chosen so that the extent fits the map field, then rounded to a "nice" scale. **Fixed**: the scale chosen in the list below. | **By extent** |
+| **Fixed scale** | 1 : 50 000 to 1 : 5 000 000 | 1 : 1 000 000 |
+| **Level of detail** | **By scale**, **Level of detail 1**, **2** or **3** | **By scale** |
+| **Legend corner** | **Bottom left**, **Bottom right**, **Top left**, **Top right** | **Bottom left** |
 | **Title** | your text; empty = **Travel times on the Czech railway network** (in the network map view **Railway network of Czechia**) | empty |
 | **Subtitle** | your text; empty = the scenario, for example `BEMU · Local (Os) · V150 · Timetable (T_sch)` (in the network map view **Data as of** and the date of the data) | empty |
 | **Author** | your text, printed in the colophon | the `author` value of the configuration (empty) |
@@ -32,7 +32,7 @@ By default the sheet shows the whole network. To print another area:
 3. Click **Use the map view extent**.
 
 Below the export buttons, a status line shows the true scale and the level of detail of the sheet, for
-example `1 : 1 250 000 · LOD 1`. If some travel times did not fit on the sheet, it adds **Travel time labels
+example `Scale 1 : 1,250,000, level of detail 1`. If some running times did not fit on the sheet, it adds **Running time labels
 not placed:** and their number. Choose a larger paper, a larger scale or a lower level of detail to make room.
 
 ## Detail insets
@@ -48,13 +48,13 @@ any inset yourself. Each inset row has:
 
 - a tick box that switches the inset on or off;
 - the title (empty = the default name);
-- the corner: ↖, ↗, ↙, ↘;
+- the corner: **Top left**, **Top right**, **Bottom left**, **Bottom right**;
 - the size: **small**, **medium** or **large** (relative to the width of the map field).
 
 To add your own inset:
 
 1. On the **Map** tab, move the map to the area of the inset.
-2. On the **Print and export** tab, click **Add inset from the current map view**.
+2. On the **Print and export** tab, click **Add inset from the map**.
 3. Change its title, corner and size in the new row. Click **✕** (**Remove**) to delete it again.
 
 How insets are placed:
@@ -102,4 +102,4 @@ The export uses a headless instance of Edge, Chrome or Chromium. If none is inst
 
 ---
 
-Previous: [The Travel times tab](07-travel-times.md) · Next: [HTML for web and WordPress / Elementor](09-html-for-web.md)
+Previous: [The Running times tab](07-travel-times.md) · Next: [HTML for web and WordPress / Elementor](09-html-for-web.md)

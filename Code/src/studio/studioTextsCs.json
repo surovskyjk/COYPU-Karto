@@ -1,0 +1,15 @@
+{
+  "searchPlaceholder": "Hledat trať, stanici nebo obec",
+  "directionForward": "Tam, po staničení",
+  "directionReverse": "Zpět, proti staničení",
+  "metricRaw": "Teoretická",
+  "metricScheduled": "Jízdní řád",
+  "metricRawShort": "teoretická",
+  "metricScheduledShort": "podle jízdního řádu",
+  "layerNotBuilt": "Vrstva v této instalaci chybí. Vytvoří ji příkaz npm run basemap.",
+  "layerFromLod": "od úrovně detailu {lod}",
+  "statusNoDataset": "starý formát, uložte znovu v COYPU",
+  "linesColScenarios": "Scénáře s výsledkem / celkem",
+  "linesColCrs": "Souřadnicový systém souboru",
+  "hoverMaxSpeed": "Nejvyšší dosažená rychlost"
+}

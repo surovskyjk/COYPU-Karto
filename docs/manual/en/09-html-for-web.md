@@ -25,7 +25,7 @@ zooming, search, hover cards, the legend and, if you allow it, the scenario cont
 
 ## Export settings
 
-![The HTML for web tab: file name, title, map height, in-map controls, detail options, speed profiles, size table, the buttons Generate HTML and Copy code for Elementor, the generated code and a preview of the exported map](../img/09-html-export.png)
+![The HTML for web tab: file name, title, map height, in-map controls, detail options, speed profiles, size table, the buttons Create HTML and Copy code for Elementor, the generated code and a preview of the exported map](../img/09-html-export.png)
 
 The exported map shows the view, scenario, display options and layers chosen in the side panel, in the
 language of the studio. On the tab itself you set:
@@ -36,7 +36,7 @@ language of the studio. On the tab itself you set:
 | **Title** | Title at the top of the side panel of the exported map, and the title of the standalone page. | empty |
 | **Map height** | Height of the map on the page, as a number with `px`, `vh`, `rem`, `em` or `%`, for example `600px`. Another value falls back to the default. The map is always at least 420 px high. | `80vh` |
 | **In-map controls** | **Full controls**: visitors get the same side panel as the studio (view, scenario, display, layers). **Fixed scenario**: visitors see only the legend, and the map shows the scenario you chose. | **Full controls** |
-| **Include detailed geometry (LOD 3)** | Includes the detail needed for level of detail 3 (all Os stops). | on |
+| **Include detailed geometry (level of detail 3)** | Includes the detail needed for level of detail 3 (all Os stops). | on |
 | **Include municipality borders** | Includes the municipality borders layer. It makes the file much larger. The other basemap layers are always included. | off |
 | **Speed profile** | The speed profiles visitors can choose. | the profiles used by the current scenario |
 | **Use the map view extent** | Uses the current view of the **Map** tab as the starting view of the exported map. | the whole network |
@@ -44,13 +44,13 @@ language of the studio. On the tab itself you set:
 The table below the settings shows the size of the parts — **Map runtime**, **Network data**, **Basemap**,
 **Fallback font** — and the total **Size**, and is updated after every change. If the total exceeds the
 recommended limit, the warning **Size exceeds the recommended limit of 1500 kB** appears. The limit is the
-value `export.htmlBudgetKb` of the configuration. To make the file smaller, untick **Include detailed geometry
-(LOD 3)**, choose **Fixed scenario** or tick fewer speed profiles.
+value `export.htmlBudgetKb` of the configuration. To make the file smaller, untick **Include detailed geometry (level of detail 3)**,
+choose **Fixed scenario** or tick fewer speed profiles.
 
 ## Generate the HTML
 
 1. Set the side panel and the export settings.
-2. Click **Generate HTML**.
+2. Click **Create HTML**.
 
 Karto writes three files into `Code/exports`:
 
@@ -67,7 +67,7 @@ standalone page in the preview on the right.
 
 ## Insert the map into a WordPress page with Elementor
 
-1. On the **HTML for web** tab, click **Generate HTML**.
+1. On the **HTML for web** tab, click **Create HTML**.
 2. Click **Copy code for Elementor**. The message **Copied to clipboard** appears.
 3. In WordPress, open the page in the Elementor editor.
 4. Add an **HTML** widget to the place where the map should be.

@@ -6,7 +6,7 @@
 
 Studio má na všech kartách stejné rozvržení:
 
-- **Záhlaví** (tmavý pruh nahoře): název aplikace, karty **Mapa**, **Tratě**, **Jízdní doby**, **Tisk
+- **Záhlaví** (pruh nahoře): název aplikace, karty **Mapa**, **Tratě**, **Jízdní doby**, **Tisk
   a export** a **HTML pro web**, vyhledávací pole, souřadnicový systém a jazyk.
 - **Boční panel** (vlevo): pohled, scénář, volby zobrazení, vrstvy podkladové mapy a legenda. Boční panel
   platí pro všechny karty: řídí se jím mapa, náhled tisku i export HTML. Popisuje ho
@@ -45,11 +45,11 @@ Co mapa zobrazuje, závisí na měřítku:
 
 | Úroveň | Měřítko | Stanice a jízdní doby | Podkladová mapa |
 |---|---|---|---|
-| LOD 1 | 1 : 1 000 000 a menší | hlavní uzly a jízdní doby mezi nimi | státní hranice, hranice krajů, hlavní řeky, dálnice |
-| LOD 2 | mezi 1 : 1 000 000 a 1 : 350 000 | navíc zastavení Sp a doby mezi nimi | navíc hranice okresů a delší řeky |
-| LOD 3 | 1 : 350 000 a větší | všechna zastavení Os a doby mezi sousedními zastaveními | navíc hranice obcí a další řeky |
+| 1 | 1 : 1 000 000 a menší | hlavní uzly a jízdní doby mezi nimi | státní hranice, hranice krajů, hlavní řeky, dálnice |
+| 2 | mezi 1 : 1 000 000 a 1 : 350 000 | navíc zastavení Sp a doby mezi nimi | navíc hranice okresů a delší řeky |
+| 3 | 1 : 350 000 a větší | všechna zastavení Os a doby mezi sousedními zastaveními | navíc hranice obcí a další řeky |
 
-Na úrovních LOD 1 a 2 zahrnuje doba mezi dvěma uzly i pobyty v mezilehlých zastaveních. Každá jízdní doba
+Na úrovních detailu 1 a 2 zahrnuje doba mezi dvěma uzly i pobyty v mezilehlých zastaveních. Každá jízdní doba
 má šipku, která ukazuje směr, pro který platí.
 
 Hranice měřítek lze změnit v konfiguraci (viz [kapitolu 10](10-configuration.md)).
@@ -58,9 +58,9 @@ Hranice měřítek lze změnit v konfiguraci (viz [kapitolu 10](10-configuration
 
 Najeďte myší na objekt v mapě a zobrazí se karta s jeho podrobnostmi.
 
-- **Úsek mezi dvěma zastaveními:** číslo a název trati, **Úsek** (odkud → kam), **Délka**, **Jízdní doba
-  T_sch**, **Jízdní doba T_raw-th**, **Cestovní rychlost** (délka dělená dobou podle jízdního řádu)
-  a **Max. dosažená rychlost** ze simulace COYPU. Poslední řádek karty uvádí vozidlo, způsob zastavování,
+- **Úsek mezi dvěma zastaveními:** číslo a název trati, **Úsek** (odkud → kam), **Délka**, **Jízdní doba podle jízdního řádu**, **Jízdní doba teoretická**,
+**Cestovní rychlost** (délka dělená dobou podle jízdního řádu)
+  a **Nejvyšší dosažená rychlost** ze simulace COYPU. Poslední řádek karty uvádí vozidlo, způsob zastavování,
   rychlostní profil a zdroj jízdních dob.
 - **Stanice:** trať nebo tratě, které ji obsluhují, **Obec**, **Počet obyvatel** a pro každou trať způsoby
   zastavování (Os, Sp, Ex), které v ní zastavují.
@@ -71,7 +71,7 @@ Najeďte myší na objekt v mapě a zobrazí se karta s jeho podrobnostmi.
 
 ## Hledání
 
-1. Klikněte do vyhledávacího pole **Hledat trať, stanici nebo obec…** v záhlaví.
+1. Klikněte do vyhledávacího pole **Hledat trať, stanici nebo obec** v záhlaví.
 2. Napište číslo trati, název stanice nebo obec. Na velikosti písmen a diakritice nezáleží.
 3. Vyberte jeden z výsledků (nejvýše osm) myší nebo šipkami a klávesou **Enter**.
 
@@ -97,7 +97,7 @@ kliknutá stanice se znovu stane stanicí **A**.
 
 Panel ukazuje:
 
-- jízdní dobu ve veličině zvolené v bočním panelu (**Jízdní řád (T_sch)** nebo **Teoretická (T_raw-th)**)
+- jízdní dobu ve veličině zvolené v bočním panelu (**Jízdní řád** nebo **Teoretická**)
   velkými číslicemi a pod ní druhou veličinu;
 - **Vzdálenost**, **Cestovní rychlost** a **Přestupy**;
 - každou jízdu spojení: číslo trati, odkud → kam, jízdní dobu, **mezilehlé zastávky**, nejvyšší dosaženou

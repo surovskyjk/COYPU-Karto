@@ -24,8 +24,8 @@ uzly, tratě mezi nimi a na každém úseku jízdní doba se šipkou směru.
 5. V části **Všechny tratě** klikněte na vozidlo, například **BEMU**.
 6. V části **Zastavování** klikněte na **Os**.
 7. V poli **Rychlostní profil** zvolte profil, například **V150**.
-8. V části **Jízdní doba** klikněte na **Jízdní řád (T_sch)**.
-9. V poli **Směr** zvolte **Tam (rostoucí staničení)**.
+8. V části **Jízdní doba** klikněte na **Jízdní řád**.
+9. V poli **Směr** zvolte **Tam, po staničení**.
 
 Mapa se změní po každém kliknutí. Karto nabízí jen ta vozidla, způsoby zastavování a rychlostní profily,
 pro které načtené soubory obsahují výsledky ([kapitola 5](05-scenarios-and-categories.md)).

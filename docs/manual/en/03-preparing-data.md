@@ -8,9 +8,9 @@ A `.coypu` file is a COYPU project of one railway line. COYPU saves it as a ZIP 
 parts of it:
 
 - `karto/dataset.json`, the **Karto dataset**: line number, name and category, the centre line of the track
-  (WGS 84), the stops with their chainage, municipality, population and Os/Sp/Ex flags, and the travel times
+  (WGS 84), the stops with their chainage, municipality, population and Os/Sp/Ex flags, and the running times
   of the scenario matrix;
-- `project.json`, only the parts with travel times: the unrounded scenario matrix and the results of the
+- `project.json`, only the parts with running times: the unrounded scenario matrix and the results of the
   classical simulation.
 
 The Karto dataset exists only in **COYPU format v2**, written by a COYPU version that includes the Karto
@@ -19,7 +19,7 @@ dataset. To prepare a line for Karto:
 1. Open the project of the line in a current COYPU.
 2. Run **Simulation › Scenario matrix** in COYPU if you want the scenario matrix (all combinations of speed
    profile, vehicle, stopping pattern and direction).
-3. Run the classical simulation in COYPU if you also want its results (the travel time breakdown of each
+3. Run the classical simulation in COYPU if you also want its results (the running time breakdown of each
    vehicle).
 4. Save the project.
 
@@ -60,22 +60,22 @@ The **Lines** tab shows the status of every file in the column **Status**:
 
 | Status | Meaning | What to do |
 |---|---|---|
-| **ok** | The travel times are current. | Nothing. |
-| **travel times stale** | COYPU reports that stops, vehicles, speed profiles or the alignment changed after the scenario matrix was computed. | Run the scenario matrix again in COYPU and save the project. |
-| **no travel times** | The scenario matrix was not run in COYPU. | Run **Simulation › Scenario matrix** in COYPU and save the project. |
-| **no Karto dataset (format v1)** | The file was saved by an older COYPU. | Open the file in a current COYPU and save it. |
+| **in order** | The running times are current. | Nothing. |
+| **running times out of date** | COYPU reports that stops, vehicles, speed profiles or the alignment changed after the scenario matrix was computed. | Run the scenario matrix again in COYPU and save the project. |
+| **no running times** | The scenario matrix was not run in COYPU. | Run **Simulation › Scenario matrix** in COYPU and save the project. |
+| **old format, save again in COYPU** | The file was saved by an older COYPU. | Open the file in a current COYPU and save it. |
 | **invalid file** | The file is not a readable `.coypu` archive or its dataset is not valid. The column **Note** says why. | See [Troubleshooting](12-troubleshooting.md#invalid-file). |
 
-![The Lines tab sorted by file, showing one invalid file, one file without a Karto dataset, one file with stale travel times and several files with the status ok](../img/03-data-statuses.png)
+![The Lines tab sorted by file, showing one invalid file, one file without a Karto dataset, one file with stale running times and several files with the status in order](../img/03-data-statuses.png)
 
-Files with the status **no Karto dataset (format v1)** or **invalid file** are not drawn on the map. Lines
-whose travel times are stale or missing are drawn, but sections without results have no travel time.
+Files with the status **old format, save again in COYPU** or **invalid file** are not drawn on the map. Lines
+whose running times are stale or missing are drawn, but sections without results have no running time.
 
 ## How Karto joins the lines into a network
 
 - **Stations.** Stops of different lines with the same name (compared without case and diacritics) that lie
   within **300 m** of each other become one station of the network. This is where lines meet and where the
-  tool **Travel time between stations** can change trains.
+  tool **Running time between stations** can change trains.
 - **Different names for one station.** If two lines spell a station differently, add an alias to
   `Data/CZ/_karto/stationOverrides.json`:
 

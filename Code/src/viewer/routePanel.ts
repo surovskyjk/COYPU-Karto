@@ -4,7 +4,7 @@ import type { CompiledNetwork, TimeMetric } from "../core/model/types.ts";
 import { patternShort, tierName, vehicleName } from "../core/render/legendModel.ts";
 import type { RouteResult } from "../core/stationRoute.ts";
 import { compareNatural } from "../core/text.ts";
-import { formatDuration, roundHalfEven } from "../core/travelTimes.ts";
+import { roundHalfEven } from "../core/travelTimes.ts";
 import { h, withIcon } from "./dom.ts";
 import type { ViewerIcons } from "./dom.ts";
 
@@ -87,7 +87,7 @@ export class RoutePanel {
     if (result.kind === "noRoute") return [h("p", { className: "kartoRouteMessage", text: t("routeNoRoute") })];
     if (result.kind === "notServed") return [h("p", { className: "kartoRouteMessage", text: t("routeNotServed", { name: this.network?.stations.find((station) => station.stationId === result.stationId)?.name ?? result.stationId }) })];
     const route = result.route;
-    const time = (seconds: number | null) => (seconds === null ? t("hoverNoData") : formatDuration(seconds));
+    const time = (seconds: number | null) => (seconds === null ? t("hoverNoData") : this.translator.formatTimeValue(seconds));
     const shownS = metric === "raw" ? route.rawS : route.scheduledS;
     const otherS = metric === "raw" ? route.scheduledS : route.rawS;
     const metricText = (value: TimeMetric) => `${t("hoverTime")} ${t(value === "raw" ? "metricRawShort" : "metricScheduledShort")}`;

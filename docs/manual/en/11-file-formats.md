@@ -17,7 +17,7 @@
 | `<name>.standalone.html` | output | Karto | web browser, `<iframe>` | `Code/exports/` |
 | `<name>.preset.json` | output and input | Karto | Karto command line | `Code/exports/` |
 | `coypuKartoLines-<date>.csv` | output | Karto (**Lines** tab) | spreadsheet programs | browser download folder |
-| `scenario_matrix_<line>.csv` | output | Karto (**Travel times** tab) | spreadsheet programs, scripts | browser download folder |
+| `scenario_matrix_<line>.csv` | output | Karto (**Running times** tab) | spreadsheet programs, scripts | browser download folder |
 
 ## `.coypu` — COYPU project
 
@@ -32,7 +32,7 @@ A ZIP archive saved by COYPU, one railway line per file. Karto opens it read-onl
   settings. The dataset rounds the times to tenths of a second; Karto uses the unrounded values when
   `project.json` belongs to the same matrix.
 
-A file without `karto/dataset.json` is a COYPU format v1 file (status **no Karto dataset (format v1)**).
+A file without `karto/dataset.json` is a COYPU format v1 file (status **old format, save again in COYPU**, in the CSV **no Karto dataset (format v1)**).
 
 ## `Data/CZ/_karto/lineAttributes.json`
 
@@ -83,7 +83,7 @@ the print settings.
 
 ## HTML export
 
-Written by **Generate HTML** on the **HTML for web** tab, or by the command line.
+Written by **Create HTML** on the **HTML for web** tab, or by the command line.
 
 - `<name>.elementor.html`: a `<div class="coypuKarto">` element and two `<script>` elements, one with the
   compressed data (network, basemap, fallback font) and one with the map program. Paste it into an HTML
@@ -106,7 +106,7 @@ COYPU**, **Matrix evaluated** (all dates as ISO 8601 timestamps) and **Note**.
 
 ## Scenario matrix CSV
 
-`scenario_matrix_<line>.csv` is written by **Export scenario matrix to CSV** on the **Travel times** tab. It is the same CSV as the scenario
+`scenario_matrix_<line>.csv` is written by **Export scenario matrix to CSV** on the **Running times** tab. It is the same CSV as the scenario
 matrix export of COYPU: separator `,`, lines ending with LF, numbers with a decimal point. There is one row
 per leg of each matrix cell, in the order COYPU runs the matrix (stopping pattern, speed profile, direction,
 vehicle); a cell without legs has one row with empty leg columns.

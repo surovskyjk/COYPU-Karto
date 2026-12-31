@@ -56,7 +56,7 @@ test("searches a line number and zooms to it", async ({ page }) => {
 
 test("switches to theoretical times shown as mm:ss and to the composite view", async ({ page }) => {
   await openStudio(page);
-  await page.click("text=Teoretická (T_raw-th)");
+  await page.click("text=Teoretická");
   await expect(page.locator(".kartoOverlay text").filter({ hasText: /^\d+:\d{2}$/ }).first()).toBeVisible({ timeout: 10000 });
   await page.click("text=Podle kategorie tratí");
   await expect(page.locator(".kartoLegend")).toContainText("Celostátní:");

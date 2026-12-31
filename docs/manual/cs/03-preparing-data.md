@@ -62,12 +62,12 @@ Karta **Tratě** ukazuje stav každého souboru ve sloupci **Stav**:
 | **v pořádku** | Jízdní doby jsou aktuální. | Nic. |
 | **zastaralé jízdní doby** | COYPU hlásí, že se po výpočtu matice scénářů změnily zastávky, vozidla, rychlostní profily nebo trasa. | Spusťte matici scénářů v COYPU znovu a projekt uložte. |
 | **bez jízdních dob** | Matice scénářů nebyla v COYPU spuštěna. | Spusťte v COYPU **Simulace › Matice scénářů** a projekt uložte. |
-| **bez datasetu Karto (formát v1)** | Soubor uložil starší program COYPU. | Otevřete soubor v aktuálním programu COYPU a uložte ho. |
+| **starý formát, uložte znovu v COYPU** | Soubor uložil starší program COYPU. | Otevřete soubor v aktuálním programu COYPU a uložte ho. |
 | **chybný soubor** | Soubor není čitelný archiv `.coypu` nebo jeho dataset není platný. Sloupec **Poznámka** uvádí proč. | Viz [Řešení problémů](12-troubleshooting.md#chybný-soubor). |
 
 ![Karta Tratě seřazená podle souboru: jeden chybný soubor, jeden soubor bez datasetu Karto, jeden soubor se zastaralými jízdními dobami a několik souborů se stavem v pořádku](../img/03-data-statuses.png)
 
-Soubory se stavem **bez datasetu Karto (formát v1)** nebo **chybný soubor** se v mapě nekreslí. Tratě se
+Soubory se stavem **starý formát, uložte znovu v COYPU** nebo **chybný soubor** se v mapě nekreslí. Tratě se
 zastaralými nebo chybějícími jízdními dobami se kreslí, ale úseky bez výsledků nemají jízdní dobu.
 
 ## Jak Karto spojuje tratě do sítě

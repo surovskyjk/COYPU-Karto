@@ -14,10 +14,10 @@ v bočním panelu ([kapitola 5](05-scenarios-and-categories.md)), a to v jazyce 
 |---|---|---|
 | **Papír** | A4, A3, A2, A1, A0 | A3 |
 | **Orientace** | **Na šířku**, **Na výšku** | **Na šířku** |
-| **Měřítko mapy** | **Přizpůsobit výřezu**: měřítko se zvolí tak, aby se výřez vešel do mapového pole, a pak se zaokrouhlí na „pěkné“ měřítko. **Pevné**: měřítko zvolené v seznamu pod ním. | **Přizpůsobit výřezu** |
-| **Pevné** | 1 : 50 000 až 1 : 5 000 000 | 1 : 1 000 000 |
-| **Úroveň detailu** | **Automaticky podle měřítka**, LOD 1, LOD 2, LOD 3 | **Automaticky podle měřítka** |
-| **Legenda** | roh, ve kterém je legenda: ↙, ↘, ↖, ↗ | ↙ (vlevo dole) |
+| **Měřítko mapy** | **Podle výřezu**: měřítko se zvolí tak, aby se výřez vešel do mapového pole, a pak se zaokrouhlí na „pěkné“ měřítko. **Pevné**: měřítko zvolené v seznamu pod ním. | **Podle výřezu** |
+| **Pevné měřítko** | 1 : 50 000 až 1 : 5 000 000 | 1 : 1 000 000 |
+| **Úroveň detailu** | **Podle měřítka**, **Úroveň detailu 1**, **2** nebo **3** | **Podle měřítka** |
+| **Roh legendy** | **Vlevo dole**, **Vpravo dole**, **Vlevo nahoře**, **Vpravo nahoře** | **Vlevo dole** |
 | **Nadpis** | váš text; prázdné = **Jízdní doby na železniční síti Česka** (v pohledu síťové mapy **Železniční síť Česka**) | prázdné |
 | **Podnadpis** | váš text; prázdné = scénář, například `BEMU · Osobní (Os) · V150 · Jízdní řád (T_sch)` (v pohledu síťové mapy **Stav dat k** a datum dat) | prázdné |
 | **Autor** | váš text, vytištěný v tiráži | hodnota `author` z konfigurace (prázdná) |
@@ -31,7 +31,7 @@ Ve výchozím stavu list zobrazuje celou síť. Jinou oblast vytisknete takto:
 3. Klikněte na **Převzít výřez z mapy**.
 
 Pod tlačítky exportu ukazuje stavový řádek skutečné měřítko a úroveň detailu listu, například
-`1 : 1 250 000 · LOD 1`. Pokud se některé jízdní doby na list nevešly, přidá **Neumístěno popisků jízdních
+`Měřítko 1 : 1 250 000, úroveň detailu 1`. Pokud se některé jízdní doby na list nevešly, přidá **Neumístěno popisků jízdních
 dob:** a jejich počet. Místo uvolníte větším papírem, větším měřítkem nebo nižší úrovní detailu.
 
 ## Detailní výřezy
@@ -47,13 +47,13 @@ výřezu obsahuje:
 
 - zaškrtávací pole, které výřez zapíná a vypíná;
 - nadpis (prázdný = výchozí název);
-- roh: ↖, ↗, ↙, ↘;
+- roh: **Vlevo nahoře**, **Vpravo nahoře**, **Vlevo dole**, **Vpravo dole**;
 - velikost: **malý**, **střední** nebo **velký** (vzhledem k šířce mapového pole).
 
 Vlastní výřez přidáte takto:
 
 1. Na kartě **Mapa** posuňte mapu na oblast výřezu.
-2. Na kartě **Tisk a export** klikněte na **Přidat výřez z aktuálního zobrazení**.
+2. Na kartě **Tisk a export** klikněte na **Přidat výřez z mapy**.
 3. V novém řádku změňte jeho nadpis, roh a velikost. Kliknutím na **✕** (**Odebrat**) výřez znovu smažete.
 
 Jak se výřezy umisťují:

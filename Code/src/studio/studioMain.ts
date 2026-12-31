@@ -25,6 +25,7 @@ import { LinesTable } from "./linesTable.ts";
 import type { LinesTableContext } from "./linesTable.ts";
 import { studioCss } from "./studioCss.ts";
 import { studioIcons } from "./studioIcons.ts";
+import { createStudioTranslator } from "./studioTexts.ts";
 import { TravelTimesView } from "./travelTimesView.ts";
 
 interface HostState {
@@ -83,6 +84,7 @@ function today(): string {
 class Studio {
   private state!: HostState;
   private translator!: Translator;
+  private mapTranslator!: Translator;
   private network!: CompiledNetwork;
   private basemap!: ProjectedBasemap;
   private scenario!: ScenarioState;
@@ -112,7 +114,8 @@ class Studio {
     style.textContent = `${fontFaceCss((fileName) => `/fonts/${fileName}`)}${viewerCss}${studioCss}`;
     document.head.append(style);
     this.state = await getJson<HostState>("/api/state");
-    this.translator = createTranslator(this.state.config.language);
+    this.translator = createStudioTranslator(this.state.config.language);
+    this.mapTranslator = createTranslator(this.state.config.language);
     document.documentElement.lang = this.translator.language;
     this.scenario = { ...defaultScenarioState, ...this.state.config.scenario };
     const configDisplay = this.state.config.display;
@@ -203,7 +206,7 @@ class Studio {
   // Legend of the current map scene
   private renderLegend(scene: Scene): void {
     this.legendHost.innerHTML = "";
-    this.legendHost.append(h("div", { className: "kartoSection" }, [h("div", { className: "kartoSectionTitle", text: this.translator.t("panelLegend") }), buildLegendView(buildLegend(this.network, scene, this.scenario, this.display, this.translator))]));
+    this.legendHost.append(h("div", { className: "kartoSection" }, [h("div", { className: "kartoSectionTitle", text: this.translator.t("panelLegend") }), buildLegendView(buildLegend(this.network, scene, this.scenario, this.display, this.mapTranslator))]));
     this.legendHost.append(h("div", { className: "studioCredit", text: ["© OpenStreetMap contributors", ...this.basemap.sources].join(" · ") }));
   }
 
@@ -286,13 +289,14 @@ class Studio {
         inset.enabled = enabled.checked;
         changed();
       });
-      const title = h("input", { className: "studioInput", attributes: { type: "text", placeholder: t(defaultTitles[inset.key] ?? "insetCustom") } });
+      const name = inset.title || t(defaultTitles[inset.key] ?? "insetCustom");
+      const title = h("input", { className: "studioInput", attributes: { type: "text", placeholder: t(defaultTitles[inset.key] ?? "insetCustom"), "aria-label": t("insetName", { title: name }) } });
       title.value = inset.title;
       title.addEventListener("input", () => {
         inset.title = title.value;
         changed();
       });
-      const corner = selectBox([["topLeft", "↖"], ["topRight", "↗"], ["bottomLeft", "↙"], ["bottomRight", "↘"]], inset.corner, (value) => {
+      const corner = selectBox([["topLeft", t("cornerTopLeft")], ["topRight", t("cornerTopRight")], ["bottomLeft", t("cornerBottomLeft")], ["bottomRight", t("cornerBottomRight")]], inset.corner, (value) => {
         inset.corner = value as LegendCorner;
         changed();
       });
@@ -300,12 +304,14 @@ class Studio {
         inset.size = value as InsetSize;
         changed();
       });
+      corner.setAttribute("aria-label", t("insetCorner", { title: name }));
+      size.setAttribute("aria-label", t("insetSize", { title: name }));
       const remove = defaultTitles[inset.key] ? h("span") : withIcon(h("button", { className: "studioIconButton", text: "✕", attributes: { type: "button", title: t("insetRemove"), "aria-label": t("insetRemove") }, onClick: () => {
         insets.splice(index, 1);
         this.renderInsets();
         changed();
       } }), studioIcons.close);
-      this.insetsHost.append(h("div", { className: "studioInsetRow" }, [enabled, title, corner, size, remove]));
+      this.insetsHost.append(h("div", { className: "studioInsetRow" }, [enabled, title, remove, h("div", { className: "studioInsetPlace" }, [corner, size])]));
     });
     this.insetsHost.append(h("button", { className: "studioButton isSecondary", text: t("insetAdd"), attributes: { type: "button" }, onClick: () => {
       const count = insets.filter((inset) => inset.key.startsWith("custom")).length + 1;
@@ -338,9 +344,9 @@ class Studio {
         fieldRow(t("printOrientation"), selectBox([["landscape", t("printLandscape")], ["portrait", t("printPortrait")]], job.orientation, (value) => update({ orientation: value as PrintJob["orientation"] }))),
       ]),
       fieldRow(t("printScaleMode"), segmented([["fit", t("printScaleFit")], ["fixed", t("printScaleFixed")]], job.scaleMode, (value) => update({ scaleMode: value as PrintJob["scaleMode"] }))),
-      fieldRow(t("printScaleFixed"), scaleSelect),
-      fieldRow(t("printLod"), selectBox([["0", t("printLodAuto")], ["1", "LOD 1"], ["2", "LOD 2"], ["3", "LOD 3"]], "0", (value) => update({ lod: Number(value) as PrintJob["lod"] }))),
-      fieldRow(t("panelLegend"), selectBox([["bottomLeft", "↙"], ["bottomRight", "↘"], ["topLeft", "↖"], ["topRight", "↗"]], job.legendCorner, (value) => update({ legendCorner: value as LegendCorner }))),
+      fieldRow(t("printFixedScale"), scaleSelect),
+      fieldRow(t("printLod"), selectBox([["0", t("printLodAuto")], ["1", t("lodLabel", { lod: 1 })], ["2", t("lodLabel", { lod: 2 })], ["3", t("lodLabel", { lod: 3 })]], "0", (value) => update({ lod: Number(value) as PrintJob["lod"] }))),
+      fieldRow(t("printLegendCorner"), selectBox([["bottomLeft", t("cornerBottomLeft")], ["bottomRight", t("cornerBottomRight")], ["topLeft", t("cornerTopLeft")], ["topRight", t("cornerTopRight")]], job.legendCorner, (value) => update({ legendCorner: value as LegendCorner }))),
       h("button", { className: "studioButton isSecondary", text: t("printUseView"), attributes: { type: "button" }, onClick: () => update({ extent: viewBbox(this.mapView.getView()) }) }),
       fieldRow(t("printTitle"), this.printTitleInput = textInput(job.title, (value) => update({ title: value }), t(this.display.viewMode === "network" ? "printTitleNetwork" : "printTitleDefault"))),
       fieldRow(t("printSubtitle"), textInput(job.subtitle, (value) => update({ subtitle: value }))),
@@ -366,7 +372,7 @@ class Studio {
       const report = (event.data as { report: { droppedTimeCount: number; trueScale: number; lod: number; skippedInsets?: string[] } }).report;
       this.printStatus.classList.remove("isError");
       const skipped = (report.skippedInsets ?? []).map((title) => `\n${t("insetSkipped", { title })}`).join("");
-      this.printStatus.textContent = `1 : ${this.translator.formatInteger(Math.round(report.trueScale))} · LOD ${report.lod}${report.droppedTimeCount > 0 ? ` · ${t("printDropped", { count: report.droppedTimeCount })}` : ""}${skipped}`;
+      this.printStatus.textContent = `${t("printReport", { scale: t("scaleLabel", { scale: this.translator.formatInteger(Math.round(report.trueScale)) }), lod: report.lod })}${report.droppedTimeCount > 0 ? ` · ${t("printDropped", { count: report.droppedTimeCount })}` : ""}${skipped}`;
     });
     pane.append(h("div", { className: "studioForm" }, [form, h("div", { className: "studioPreview" }, [this.printFrame])]));
   }
@@ -434,7 +440,7 @@ class Studio {
       report.innerHTML = "";
       for (const [label, value] of rows) report.append(h("tr", {}, [h("td", { text: label }), h("td", { text: value })]));
       this.htmlStatus.classList.toggle("isError", Boolean(result.report["isOverBudget"]));
-      this.htmlStatus.textContent = result.report["isOverBudget"] ? t("htmlBudgetWarning", { budget: this.state.config.export.htmlBudgetKb }) : "";
+      this.htmlStatus.textContent = result.report["isOverBudget"] ? t("htmlBudgetWarning", { size: this.translator.formatInteger((result.report["totalBytes"] as number) / 1024), budget: this.translator.formatInteger(this.state.config.export.htmlBudgetKb) }) : "";
     };
     this.refreshHtmlReport = debounce(() => {
       if (this.activeTab !== "html") return;
@@ -495,6 +501,7 @@ class Studio {
   private linesContext(): LinesTableContext {
     return {
       translator: this.translator,
+      csvTranslator: this.mapTranslator,
       dataFolder: this.state.dataFolder,
       files: this.state.files,
       warnings: this.state.warnings,

@@ -13,19 +13,19 @@ by a current COYPU (format v2, see [chapter 3](03-preparing-data.md)).
 3. Wait until the studio window opens on the **Map** tab.
 
 The map is zoomed to the whole network. When the files cover a large part of the country, it starts at level
-of detail 1: the main nodes, the lines between them and a travel time with a direction arrow on each section.
+of detail 1: the main nodes, the lines between them and a running time with a direction arrow on each section.
 
 ![The Map tab with a loaded network: side panel with the scenario on the left, the travel-time map of Czechia on the right, zoom buttons in the top-right corner, scale bar bottom left and the level of detail bottom right](../img/02-quick-start-map.png)
 
 ## Choose what the map shows
 
-4. In the side panel, under **Scenario**, leave **Travel time source** on **Scenario matrix** and the mode on
+4. In the side panel, under **Scenario**, leave **Running time source** on **Scenario matrix** and the mode on
    **Uniform**.
 5. Under **All lines**, click a vehicle, for example **BEMU**.
 6. Under **Stopping pattern**, click **Os**.
 7. In **Speed profile**, choose a profile, for example **V150**.
-8. Under **Travel time**, click **Timetable (T_sch)**.
-9. In **Direction**, choose **Forward (rising chainage)**.
+8. Under **Running time**, click **Timetable**.
+9. In **Direction**, choose **Forward, along the chainage**.
 
 The map changes after each click. Karto offers only the vehicles, stopping patterns and speed profiles for
 which the loaded files contain results ([chapter 5](05-scenarios-and-categories.md)).
@@ -34,7 +34,7 @@ which the loaded files contain results ([chapter 5](05-scenarios-and-categories.
 
 10. Turn the mouse wheel over the map to zoom in. At larger scales Karto shows Sp stops (level of detail 2)
     and then all Os stops (level of detail 3).
-11. Point at a line between two stations. A card shows the line, the section, its length, both travel times,
+11. Point at a line between two stations. A card shows the line, the section, its length, both running times,
     the commercial speed and the highest speed reached.
 12. Press **0** (with the map focused) or click **⤢** to see the whole network again.
 
