@@ -1,6 +1,7 @@
 // End to end tests of the exports: single page vector PDF, PNG at the requested DPI and deterministic HTML
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { basename } from "node:path";
 import { expect, test } from "@playwright/test";
 import { startHost } from "./hostProcess.ts";
 import type { RunningHost } from "./hostProcess.ts";
@@ -53,7 +54,7 @@ test("exports identical HTML for an identical preset", async ({ request }) => {
   const hashes = first.files.map((file) => createHash("sha256").update(readFileSync(file.filePath)).digest("hex"));
   const second = (await (await request.post(`${host.baseUrl}/api/export/html`, { data: preset, headers: { Origin: host.baseUrl } })).json()) as { files: Array<{ filePath: string }> };
   expect(second.files.map((file) => createHash("sha256").update(readFileSync(file.filePath)).digest("hex"))).toEqual(hashes);
-  expect(first.files.map((file) => file.filePath.split("/").pop())).toEqual(["e2eMap.elementor.html", "e2eMap.standalone.html", "e2eMap.preset.json"]);
+  expect(first.files.map((file) => basename(file.filePath))).toEqual(["e2eMap.elementor.html", "e2eMap.standalone.html", "e2eMap.preset.json"]);
   expect(first.report.totalBytes).toBeLessThan(1500 * 1024);
 });
 
