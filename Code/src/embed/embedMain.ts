@@ -16,7 +16,8 @@ import { fontFaceCss, preloadFonts } from "../viewer/fontFaceCss.ts";
 import { buildLegendView } from "../viewer/legendView.ts";
 import { MapView } from "../viewer/mapView.ts";
 import { buildSearchBox } from "../viewer/searchBox.ts";
-import { uiTokens, viewerCss } from "../viewer/viewerCss.ts";
+import { paperUiVariables, uiTokens } from "../viewer/uiTheme.ts";
+import { viewerCss } from "../viewer/viewerCss.ts";
 import { fontFamily, palette } from "../core/render/styles.ts";
 
 interface EmbedData {
@@ -39,7 +40,7 @@ interface EmbedPayload {
 }
 
 const embedCss = `
-:host{all:initial;display:block;contain:content}
+:host{all:initial;display:block;contain:content;${paperUiVariables}}
 .kartoEmbed{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) 290px;background:${palette.paper};font-family:${fontFamily};color:${palette.ink};box-sizing:border-box;border:1px solid ${uiTokens.panelRule}}
 .kartoEmbed *{box-sizing:border-box}
 .kartoEmbedMap{position:relative;min-width:0;min-height:0}

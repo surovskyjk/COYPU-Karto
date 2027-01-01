@@ -43,7 +43,7 @@ Release packages are built by GitHub Actions from a tagged commit:
 The source code is licensed under the [MIT License](LICENSE). Bundled third-party material keeps its own licence. Every release package lists it in `THIRD_PARTY_NOTICES.txt`:
 
 - **Basemap data** (`Code/assets/basemap`): administrative units © ČÚZK, INSPIRE, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); rivers and highways © OpenStreetMap contributors, under the [Open Database License](https://www.openstreetmap.org/copyright), extracted from an [Overture Maps](https://docs.overturemaps.org/attribution/) release. The source of each layer is recorded in `basemap.json`.
-- **Fonts** (`Code/assets/fonts`): Barlow Semi Condensed, under the SIL Open Font License 1.1.
+- **Fonts** (`Code/assets/fonts`): Barlow Semi Condensed, under the SIL Open Font License 1.1. The interface uses IBM Plex Sans (`Code/assets/coypu/fonts`), under the same licence.
 - **Runtime dependencies**: under their own licences, which are listed in the notices file.
 
 Maps produced by COYPU Karto credit these sources in the print footer, under the legend of the application and in the HTML export. Keep that credit when you publish a map.
@@ -51,7 +51,7 @@ Maps produced by COYPU Karto credit these sources in the print footer, under the
 Zdrojový kód je pod [licencí MIT](LICENSE). Přibalené materiály třetích stran mají vlastní licence a každý balíček vydání je uvádí v `THIRD_PARTY_NOTICES.txt`:
 
 - Podkladová mapa: správní jednotky © ČÚZK, INSPIRE (CC BY 4.0); řeky a dálnice © přispěvatelé OpenStreetMap (ODbL), převzaté z vydání Overture Maps.
-- Písma: Barlow Semi Condensed (SIL OFL 1.1).
+- Písma: Barlow Semi Condensed (SIL OFL 1.1). Rozhraní používá IBM Plex Sans (`Code/assets/coypu/fonts`), pod stejnou licencí.
 - Běhové závislosti: jejich vlastní licence.
 
 Mapy z COYPU Karto uvádějí tyto zdroje v patičce tisku, pod legendou aplikace a v HTML exportu. Při zveřejnění mapy uvedení zdrojů ponechte.

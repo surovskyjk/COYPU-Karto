@@ -190,7 +190,7 @@ export class LinesTable {
   private headerCell(title: string, key: SortKey | null, className = ""): HTMLTableCellElement {
     if (!key) return h("th", { className: `${className} isPlain`.trim(), text: title, attributes: { scope: "col" } });
     const isActive = this.sortKey === key;
-    const button = h("button", { className: "studioSortButton", text: `${title}${isActive ? (this.isAscending ? " ▲" : " ▼") : ""}`, attributes: { type: "button", "data-sort": key } });
+    const button = h("button", { className: "studioSortButton", text: `${title}${isActive ? (this.isAscending ? " ↑" : " ↓") : ""}`, attributes: { type: "button", "data-sort": key } });
     button.addEventListener("click", () => {
       if (this.sortKey === key) this.isAscending = !this.isAscending;
       else {

@@ -162,6 +162,7 @@ function thirdPartyNotices(nodeLicense: string | null): string {
     sections.push(`${"=".repeat(72)}`, `${manifest.name} ${manifest.version} (${manifest.license ?? "see license text"})`, "", packageLicenseText(folder) || "No license file is included in the package.", "");
   }
   sections.push(`${"=".repeat(72)}`, "Barlow Semi Condensed fonts (SIL Open Font License 1.1)", "", readFileSync(join(codeRoot, "assets/fonts/OFL.txt"), "utf8").trim(), "");
+  sections.push(`${"=".repeat(72)}`, "IBM Plex Sans fonts (SIL Open Font License 1.1)", "", readFileSync(join(codeRoot, "assets/coypu/fonts/OFL.txt"), "utf8").trim(), "");
   sections.push(...basemapNotice(basemapSources()));
   if (nodeLicense) sections.push(`${"=".repeat(72)}`, `Node.js ${nodeRuntime.version} runtime (runtime/node/node.exe, MIT and bundled licenses)`, "", nodeLicense.trim(), "");
   return `${sections.join("\n")}\n`;

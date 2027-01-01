@@ -17,7 +17,8 @@ import { findStationRoute } from "../core/stationRoute.ts";
 import type { RouteResult } from "../core/stationRoute.ts";
 import type { TimedSegment } from "../core/travelTimes.ts";
 import { paintScene } from "./canvasPainter.ts";
-import { h } from "./dom.ts";
+import { h, withIcon } from "./dom.ts";
+import type { ViewerIcons } from "./dom.ts";
 import { DomTextMeasurer } from "./domMeasurer.ts";
 import { lineCard, segmentCard, stationCard } from "./hoverCard.ts";
 import { RoutePanel } from "./routePanel.ts";
@@ -26,6 +27,7 @@ export interface MapViewOptions {
   translator: Translator;
   lodThresholds?: LodThresholds;
   styleHost: HTMLElement | ShadowRoot;
+  icons?: ViewerIcons;
 }
 
 type HoverTarget = { kind: "station"; stationId: string } | { kind: "segment"; segment: TimedSegment } | { kind: "line"; lineId: string } | null;
@@ -106,14 +108,14 @@ export class MapView {
     this.emptyNotice = h("div", { className: "kartoEmpty", text: this.translator.t("noDataMap") });
     this.emptyNotice.hidden = true;
     const zoomControls = h("div", { className: "kartoZoom" }, [
-      h("button", { text: "+", attributes: { type: "button", title: this.translator.t("zoomIn"), "aria-label": this.translator.t("zoomIn") }, onClick: () => this.zoomBy(1.6) }),
-      h("button", { text: "−", attributes: { type: "button", title: this.translator.t("zoomOut"), "aria-label": this.translator.t("zoomOut") }, onClick: () => this.zoomBy(1 / 1.6) }),
-      h("button", { text: "⤢", attributes: { type: "button", title: this.translator.t("zoomFit"), "aria-label": this.translator.t("zoomFit") }, onClick: () => this.fitAll() }),
+      withIcon(h("button", { text: "+", attributes: { type: "button", title: this.translator.t("zoomIn"), "aria-label": this.translator.t("zoomIn") }, onClick: () => this.zoomBy(1.6) }), options.icons?.zoomIn),
+      withIcon(h("button", { text: "−", attributes: { type: "button", title: this.translator.t("zoomOut"), "aria-label": this.translator.t("zoomOut") }, onClick: () => this.zoomBy(1 / 1.6) }), options.icons?.zoomOut),
+      withIcon(h("button", { text: "⤢", attributes: { type: "button", title: this.translator.t("zoomFit"), "aria-label": this.translator.t("zoomFit") }, onClick: () => this.fitAll() }), options.icons?.zoomFit),
       h("button", { className: "kartoZoomCountry", text: "CZ", attributes: { type: "button", title: this.translator.t("zoomCountry"), "aria-label": this.translator.t("zoomCountry") }, onClick: () => this.fitCountry() }),
     ]);
     this.routeButton = h("button", { className: "kartoZoomRoute", text: "A–B", attributes: { type: "button", title: this.translator.t("routeTool"), "aria-label": this.translator.t("routeTool"), "aria-pressed": "false" }, onClick: () => this.toggleRoute() });
     zoomControls.append(this.routeButton);
-    this.routePanel = new RoutePanel(this.translator, (fromId, toId) => this.setRoute(fromId, toId), () => this.toggleRoute(false));
+    this.routePanel = new RoutePanel(this.translator, (fromId, toId) => this.setRoute(fromId, toId), () => this.toggleRoute(false), options.icons);
     this.root = h("div", { className: "kartoMap", attributes: { tabindex: "0", role: "application", "aria-label": this.translator.t("appSubtitle") } }, [this.canvas, this.overlay as unknown as Node, this.emptyNotice, zoomControls, this.northArrow, this.scaleBar, this.lodBadge, this.routePanel.root, this.hoverCard]);
     container.append(this.root);
     this.measurer = new CachedTextMeasurer(new DomTextMeasurer(options.styleHost, svgStyleRules()));

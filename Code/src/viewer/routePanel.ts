@@ -5,7 +5,8 @@ import { patternShort, tierName, vehicleName } from "../core/render/legendModel.
 import type { RouteResult } from "../core/stationRoute.ts";
 import { compareNatural } from "../core/text.ts";
 import { formatDuration, roundHalfEven } from "../core/travelTimes.ts";
-import { h } from "./dom.ts";
+import { h, withIcon } from "./dom.ts";
+import type { ViewerIcons } from "./dom.ts";
 
 let panelCount = 0;
 
@@ -23,7 +24,7 @@ export class RoutePanel {
   private readonly onClose: () => void;
 
   // Build the panel; picks and closing are reported to the map
-  constructor(translator: Translator, onPick: (fromId: string | null, toId: string | null) => void, onClose: () => void) {
+  constructor(translator: Translator, onPick: (fromId: string | null, toId: string | null) => void, onClose: () => void, icons?: ViewerIcons) {
     this.translator = translator;
     this.onPick = onPick;
     this.onClose = onClose;
@@ -34,8 +35,8 @@ export class RoutePanel {
     this.fromInput = h("input", { className: "kartoRouteInput", attributes: { type: "text", list: listId, "data-route": "from", autocomplete: "off", placeholder: t("routeFrom"), "aria-label": t("routeFrom") } });
     this.toInput = h("input", { className: "kartoRouteInput", attributes: { type: "text", list: listId, "data-route": "to", autocomplete: "off", placeholder: t("routeTo"), "aria-label": t("routeTo") } });
     for (const input of [this.fromInput, this.toInput]) input.addEventListener("change", () => this.onPick(this.idOf(this.fromInput.value), this.idOf(this.toInput.value)));
-    const swap = h("button", { className: "kartoRouteSwap", text: "⇅", attributes: { type: "button", title: t("routeSwap"), "aria-label": t("routeSwap") }, onClick: () => this.onPick(this.idOf(this.toInput.value), this.idOf(this.fromInput.value)) });
-    const close = h("button", { className: "kartoRouteClose", text: "×", attributes: { type: "button", title: t("routeClose"), "aria-label": t("routeClose") }, onClick: () => this.onClose() });
+    const swap = withIcon(h("button", { className: "kartoRouteSwap", text: "⇅", attributes: { type: "button", title: t("routeSwap"), "aria-label": t("routeSwap") }, onClick: () => this.onPick(this.idOf(this.toInput.value), this.idOf(this.fromInput.value)) }), icons?.swap);
+    const close = withIcon(h("button", { className: "kartoRouteClose", text: "×", attributes: { type: "button", title: t("routeClose"), "aria-label": t("routeClose") }, onClick: () => this.onClose() }), icons?.close);
     this.result = h("div", { className: "kartoRouteResult", attributes: { "aria-live": "polite" } });
     this.root = h("div", { className: "kartoRoute", attributes: { role: "dialog", "aria-label": t("routeTool") } }, [
       h("div", { className: "kartoRouteHead" }, [h("span", { className: "kartoRouteTitle", text: t("routeTool") }), close]),
