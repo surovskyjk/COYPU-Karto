@@ -1,7 +1,7 @@
 // End to end tests of the COYPU travel times: MM:SS labels on the rounding step, the travel times tab, the classical simulation, highest speeds, the travel time between two stations, the country view and basemap layers
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { startHost } from "./hostProcess.ts";
 import type { RunningHost } from "./hostProcess.ts";
 
@@ -27,6 +27,13 @@ async function zoomToFixture(page: Page): Promise<void> {
   await page.fill(".studioHeaderRight input[type=search]", "92");
   await page.keyboard.press("Enter");
   await expect(page.locator(".kartoLod")).toContainText("3", { timeout: 10000 });
+}
+
+// Measure an overlay element, again if a label redraw replaced it in the meantime and it has no box
+async function measureBox(locator: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
+  let measured: Awaited<ReturnType<Locator["boundingBox"]>> = null;
+  await expect.poll(async () => (measured = await locator.boundingBox()), { timeout: 10000 }).not.toBeNull();
+  return measured as unknown as { x: number; y: number; width: number; height: number };
 }
 
 test("labels scheduled and theoretical times as MM:SS like COYPU", async ({ page }) => {
@@ -144,9 +151,8 @@ test("finds the travel time between two stations typed or picked on the map", as
   await pick("from", "");
   await pick("to", "");
   const marker = page.locator('circle[data-station="st:prahaHlN"]');
-  const box = await marker.boundingBox();
-  expect(box).not.toBeNull();
-  await page.mouse.click((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2);
+  const box = await measureBox(marker);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(page.locator("input[data-route=from]")).toHaveValue("Praha hl. n.");
   await page.locator(".kartoMap").focus();
   await page.keyboard.press("Escape");
