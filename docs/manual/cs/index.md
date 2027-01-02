@@ -18,7 +18,7 @@ rozhraní, nazývané **studio**, v okně prohlížeče. Server naslouchá jen n
 dostupný z jiných počítačů, a nepotřebujete žádný účet ani klíč.
 
 Karto jízdní doby nikdy samo nepočítá. Každý čas v mapě je čas, který COYPU nasimulovalo a uložilo do
-projektového souboru, zobrazený ve stejném formátu `mm:ss`, jaký používá COYPU.
+projektového souboru, na mapách zobrazený ve stejném formátu `mm:ss`, jaký používá COYPU.
 
 ## Místo v rodině COYPU
 

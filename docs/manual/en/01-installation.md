@@ -128,7 +128,7 @@ Everything stays inside the `COYPU Karto` folder, except the profile of the appl
 | Cache of read `.coypu` files | `Code/.cache/` |
 | Browser profile of the application window | `%LOCALAPPDATA%\COYPU Karto\edge` on Windows, `~/.local/share/COYPU Karto/edge` on macOS and Linux |
 
-The CSV exports of the **Lines** and **Travel times** tabs are browser downloads and go to the download
+The CSV exports of the **Lines** and **Running times** tabs are browser downloads and go to the download
 folder of the browser.
 
 ## Which version you have

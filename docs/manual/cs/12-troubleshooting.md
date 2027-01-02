@@ -34,10 +34,10 @@ Zprávy serveru jsou v obou jazycích studia anglicky; níže je u nich uveden �
 |---|---|
 | **Žádná data – vložte soubory .coypu do složky Data/CZ** | Složka dat neobsahuje žádné soubory `.coypu`. Zkontrolujte řádek **Složka dat:** na kartě **Tratě** — je to složka, kterou očekáváte? |
 | Trať není v tabulce **Tratě** | Soubor nemá příponu `.coypu` nebo leží mimo složku dat. |
-| Trať je v tabulce, ale ne v mapě | Má stav **chybný soubor** nebo **bez datasetu Karto (formát v1)**; nebo není zaškrtnuto **Zobrazit**; nebo není její kategorie zaškrtnuta v části **Zobrazené tratě**. |
+| Trať je v tabulce, ale ne v mapě | Má stav **chybný soubor** nebo **starý formát, uložte znovu v COYPU**; nebo není zaškrtnuto **Zobrazit**; nebo není její kategorie zaškrtnuta v části **Zobrazené tratě**. |
 | Trať je nakreslena šedě čárkovaně | Nemá výsledky pro zvolený scénář (v legendě **Bez dat pro zvolený scénář**). Zvolte jiné vozidlo, způsob zastavování nebo rychlostní profil, nebo trati přiřaďte **Vlastní scénář**. |
 | Způsob zastavování je přeškrtnutý | Zvolené vozidlo pro něj v načtených souborech nemá výsledky. |
-| **Max. dosažená rychlost** uvádí **není v souboru COYPU** | Matici scénářů vypočetl starší program COYPU. Spusťte ji znovu v aktuálním programu COYPU a projekt uložte. |
+| **Nejvyšší dosažená rychlost** uvádí **není v souboru COYPU** | Matici scénářů vypočetl starší program COYPU. Spusťte ji znovu v aktuálním programu COYPU a projekt uložte. |
 | Úsek ukazuje **bez dat** | Soubor nemá pro tento úsek ve zvoleném scénáři výsledek. |
 | Dvě tratě se nepotkávají ve společné stanici | Názvy zastavení se liší nebo jsou zastavení od sebe více než 300 m. Přidejte alternativní název do souboru `Data/CZ/_karto/stationOverrides.json` ([kapitola 3](03-preparing-data.md#jak-karto-spojuje-tratě-do-sítě)). |
 | Vrstva podkladové mapy je zašedlá s popiskem **vrstva není sestavena (npm run basemap)** | Nainstalovaná podkladová mapa tuto vrstvu neobsahuje. |
@@ -53,7 +53,7 @@ Sloupec **Poznámka** na kartě **Tratě** uvádí, proč má soubor stav **chyb
 | `dataset does not match the schema: …` | Datasetu chybějí povinná data nebo obsahuje neočekávané hodnoty. Poznámka uvádí první problémy. Uložte projekt znovu v aktuálním programu COYPU. |
 | `dataset schema … is newer than supported 1` | Soubor uložil novější program COYPU, než jakému tato verze Karto rozumí. Aktualizujte Karto. |
 
-Stav **bez datasetu Karto (formát v1)** má poznámku `archive has no karto/dataset.json (COYPU format v1)`:
+Stav **starý formát, uložte znovu v COYPU** má poznámku `archive has no karto/dataset.json (COYPU format v1)`:
 otevřete soubor v aktuálním programu COYPU a uložte ho.
 
 Pokud nelze přečíst `project.json` uvnitř souboru, soubor se přesto načte a upozornění uvede
@@ -74,7 +74,7 @@ zaokrouhlené tak, jak jsou v datasetu).
 
 | Problém | Řešení |
 |---|---|
-| **Velikost přesahuje doporučený limit 1500 kB** | Zrušte zaškrtnutí **Zahrnout podrobnou geometrii (LOD 3)** nebo **Zahrnout hranice obcí**, zvolte **Pevný scénář** nebo zaškrtněte méně rychlostních profilů. Exportovat můžete i tak; limit je jen doporučení. |
+| **Velikost … kB přesahuje doporučený limit 1 500 kB.** | Zrušte zaškrtnutí **Zahrnout podrobnou geometrii (úroveň detailu 3)** nebo **Zahrnout hranice obcí**, zvolte **Pevný scénář** nebo zaškrtněte méně rychlostních profilů. Exportovat můžete i tak; limit je jen doporučení. |
 | `The embed runtime is not built yet, run: npm run build` (program vkládané mapy ještě není sestaven) | Jen při spuštění ze zdrojového kódu. Spusťte `npm run build` ve složce `Code`, nebo spusťte Karto přes `Karto.cmd`/`karto.sh`, které ho sestaví. |
 | **Zkopírovat kód pro Elementor** nic neudělá | Zkopírujte obsah souboru `<název souborů>.elementor.html` ze složky `Code/exports` v textovém editoru. |
 | Mapa se na stránce WordPressu nezobrazí | Vložte celý kód včetně obou prvků `<script>` do widgetu **HTML**. Stránka bez JavaScriptu zobrazí jen **Interaktivní mapa vyžaduje JavaScript.** |
@@ -93,9 +93,10 @@ zaokrouhlené tak, jak jsou v datasetu).
 Ne. Balíčky vydání fungují bez připojení. Jen první spuštění ze zdrojového kódu stahuje závislosti.
 
 **Jsou časy v mapě stejné jako v COYPU?**
-Ano. Karto zobrazuje časy, které COYPU uložilo, ve formátu COYPU `mm:ss` (sekundy se odříznou,
-nezaokrouhlují se). Nezaokrouhlené hodnoty z `project.json` použije, pokud patří ke stejné matici; kdy tomu
-tak je, uvádí popisek sloupce **Scénáře ok/celkem** na kartě **Tratě**. Karta **Jízdní doby** zobrazuje
+Ano. Karto zobrazuje časy, které COYPU uložilo, na mapě ve formátu COYPU `mm:ss`, ve studiu
+s jednotkou `min:s` (sekundy se odříznou, nezaokrouhlují se).
+Nezaokrouhlené hodnoty z `project.json` použije, pokud patří ke stejné matici; kdy tomu
+tak je, uvádí popisek sloupce **Scénáře s výsledkem / celkem** na kartě **Tratě**. Karta **Jízdní doby** zobrazuje
 hodnoty ve stejném uspořádání jako COYPU, takže je můžete přímo porovnat.
 
 **Proč je jízdní doba podle jízdního řádu delší než zaokrouhlený součet úseků?**

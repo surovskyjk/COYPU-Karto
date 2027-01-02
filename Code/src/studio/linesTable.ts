@@ -10,6 +10,7 @@ import { h, selectBox } from "../viewer/dom.ts";
 
 export interface LinesTableContext {
   translator: Translator;
+  csvTranslator: Translator;
   dataFolder: string;
   files: FileReport[];
   warnings: string[];
@@ -350,7 +351,7 @@ export class LinesTable {
 
   // Download the visible rows as a CSV file built in the browser
   private downloadCsv(): void {
-    const blob = new Blob([reportsCsv(this.visibleReports(), this.context.translator)], { type: "text/csv;charset=utf-8" });
+    const blob = new Blob([reportsCsv(this.visibleReports(), this.context.csvTranslator)], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const now = new Date();
     const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;

@@ -5,7 +5,7 @@
 This is the user manual of COYPU Karto, the tool of the COYPU suite that draws travel-time maps of the Czech
 railway network from COYPU project files. It explains how to install and start Karto, how to prepare the
 `.coypu` files, how to work with the interactive map, scenarios and line categories, how to check the data
-on the Lines and Travel times tabs, and how to export the map as a vector PDF, a PNG image or a
+on the Lines and Running times tabs, and how to export the map as a vector PDF, a PNG image or a
 self-contained HTML map for a WordPress page built with Elementor.
 
 **[Open the English manual](en/index.md)**

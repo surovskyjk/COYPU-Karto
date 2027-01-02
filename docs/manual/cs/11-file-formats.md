@@ -33,7 +33,7 @@ a používá z něj:
   Dataset zaokrouhluje časy na desetiny sekundy; Karto použije nezaokrouhlené hodnoty, pokud `project.json`
   patří ke stejné matici.
 
-Soubor bez `karto/dataset.json` je soubor ve formátu COYPU v1 (stav **bez datasetu Karto (formát v1)**).
+Soubor bez `karto/dataset.json` je soubor ve formátu COYPU v1 (stav **starý formát, uložte znovu v COYPU**, v CSV **bez datasetu Karto (formát v1)**).
 
 ## `Data/CZ/_karto/lineAttributes.json`
 
@@ -84,7 +84,7 @@ nastavení tisku.
 
 ## Export HTML
 
-Zapisuje ho tlačítko **Vygenerovat HTML** na kartě **HTML pro web** nebo příkazový řádek.
+Zapisuje ho tlačítko **Vytvořit HTML** na kartě **HTML pro web** nebo příkazový řádek.
 
 - `<název>.elementor.html`: prvek `<div class="coypuKarto">` a dva prvky `<script>`, jeden s komprimovanými
   daty (síť, podkladová mapa, záložní písmo) a jeden s programem mapy. Vložte ho do widgetu HTML. Nic se
@@ -109,7 +109,7 @@ simulace**, **Stav**, **Soubor**, **Velikost [B]**, **COYPU** (verze), **Zdrojov
 
 ## CSV matice scénářů
 
-Soubor `scenario_matrix_<trať>.csv` zapisuje tlačítko **Exportovat matici scénářů do CSV** na kartě **Jízdní
+Soubor `scenario_matrix_<trať>.csv` zapisuje tlačítko **Export matice scénářů do CSV** na kartě **Jízdní
 doby**. Je to stejný soubor CSV jako export matice scénářů v COYPU: oddělovač `,`, řádky končí znakem LF,
 čísla s desetinnou tečkou. Pro každý úsek každé buňky matice je jeden řádek, v pořadí, v jakém COYPU matici
 počítá (způsob zastavování, rychlostní profil, směr, vozidlo); buňka bez úseků má jeden řádek s prázdnými

@@ -5,7 +5,7 @@ import { patternKeys } from "../core/model/types.ts";
 import { categoryLabel } from "../core/lineCategories.ts";
 import { patternShort, tierName } from "../core/render/legendModel.ts";
 import type { ResolvedLine } from "../core/scenarioResolver.ts";
-import { commercialSpeedKmh, formatDuration, roundHalfEven } from "../core/travelTimes.ts";
+import { commercialSpeedKmh, roundHalfEven } from "../core/travelTimes.ts";
 import type { TimedSegment } from "../core/travelTimes.ts";
 import { compareNatural } from "../core/text.ts";
 import { h } from "./dom.ts";
@@ -64,7 +64,7 @@ export function segmentCard(segment: TimedSegment, resolved: ResolvedLine | unde
   card.append(h("div", { className: "kartoCardTitle", text: `${translator.t("hoverLine")} ${line.lineNumber}` }), h("div", { className: "kartoCardSubtitle", text: line.lineName }));
   card.append(row(translator.t("hoverSection"), `${stopName(line, segment.fromStopId)} → ${stopName(line, segment.toStopId)}`));
   card.append(row(translator.t("hoverLength"), `${translator.formatDecimal(segment.lengthKm, 1)} ${translator.t("unitKm")}`));
-  const timeText = (seconds: number | null) => (seconds === null ? translator.t("hoverNoData") : formatDuration(seconds));
+  const timeText = (seconds: number | null) => (seconds === null ? translator.t("hoverNoData") : translator.formatTimeValue(seconds));
   card.append(row(`${translator.t("hoverTime")} ${translator.t("metricScheduledShort")}`, timeText(segment.scheduledS)));
   card.append(row(`${translator.t("hoverTime")} ${translator.t("metricRawShort")}`, timeText(segment.rawS)));
   const speed = commercialSpeedKmh(segment, "scheduled");

@@ -42,7 +42,7 @@ test("labels scheduled and theoretical times as MM:SS like COYPU", async ({ page
   await expect(page.locator(".kartoOverlay text", { hasText: "03:30" })).toHaveCount(1, { timeout: 10000 });
   const scheduled = (await page.locator(".kartoOverlay text").allTextContents()).filter((text) => /^\d{2,}:\d{2}$/.test(text));
   for (const text of scheduled) expect(Number(text.slice(-2)) % 30).toBe(0);
-  await page.getByRole("radio", { name: "Teoretická (T_raw-th)", exact: true }).click();
+  await page.getByRole("radio", { name: "Teoretická", exact: true }).click();
   await expect(page.locator(".kartoOverlay text", { hasText: "03:25" })).toHaveCount(1, { timeout: 10000 });
   const times = (await page.locator(".kartoOverlay text").allTextContents()).filter((text) => /\d:\d/.test(text));
   expect(times.length).toBeGreaterThan(3);
@@ -82,9 +82,9 @@ test("lists the scenario matrix and the classical simulation of a line with the 
   await expect(cell).toHaveText("16:57");
   await cell.click();
   await expect(page.locator(".studioLegs tr.isTotal")).toContainText("14:57");
-  await expect(page.locator(".studioLegs")).toContainText("03:30");
-  await expect(page.locator(".studioLegs thead")).toContainText("Pobyt dle JŘ [s]");
-  await expect(page.locator(".studioLegs thead")).toContainText("Max. rychlost [km/h]");
+  await expect(page.locator(".studioLegs")).toContainText("3:30");
+  await expect(page.locator(".studioLegs thead")).toContainText("Pobyt podle JŘ [s]");
+  await expect(page.locator(".studioLegs thead")).toContainText("Nejvyšší rychlost [km/h]");
   await expect(page.locator('.studioMatrixCell[data-tier="K"]').first()).toHaveText("není homologováno");
   const downloadPromise = page.waitForEvent("download");
   await page.click("button[data-action=exportMatrixCsv]");
@@ -101,7 +101,7 @@ test("draws the classical simulation on the map in the direction it was run", as
   await zoomToFixture(page);
   await page.getByRole("radio", { name: "Klasická simulace", exact: true }).click();
   await expect(page.locator(".kartoHint", { hasText: "Klasickou simulaci obsahuje 1 z 20 tratí" })).toBeVisible();
-  await page.getByRole("radio", { name: "Teoretická (T_raw-th)", exact: true }).click();
+  await page.getByRole("radio", { name: "Teoretická", exact: true }).click();
   await expect(page.locator(".kartoOverlay text", { hasText: "03:52" })).toHaveCount(1, { timeout: 10000 });
   await expect(page.locator(".kartoLegend")).toContainText("klasická simulace COYPU");
 });
@@ -117,13 +117,13 @@ test("shows the highest simulated speed of a section in the inspection card", as
     return page.locator(".kartoHover.isVisible");
   };
   await expect(page.locator(".kartoOverlay text", { hasText: "03:30" })).toHaveCount(1, { timeout: 10000 });
-  await expect(await hoverLabel("03:30")).toContainText("Max. dosažená rychlost145 km/h");
+  await expect(await hoverLabel("03:30")).toContainText("Nejvyšší dosažená rychlost145 km/h");
   await page.getByRole("radio", { name: "Klasická simulace", exact: true }).click();
-  await page.getByRole("radio", { name: "Teoretická (T_raw-th)", exact: true }).click();
+  await page.getByRole("radio", { name: "Teoretická", exact: true }).click();
   await expect(page.locator(".kartoOverlay text", { hasText: "03:52" })).toHaveCount(1, { timeout: 10000 });
   const card = await hoverLabel("03:52");
   await expect(card).toContainText("Úžice → Chvatěruby");
-  await expect(card).toContainText("Max. dosažená rychlost111 km/h");
+  await expect(card).toContainText("Nejvyšší dosažená rychlost111 km/h");
 });
 
 test("finds the travel time between two stations typed or picked on the map", async ({ page }) => {
@@ -137,15 +137,15 @@ test("finds the travel time between two stations typed or picked on the map", as
   };
   await pick("from", "Neratovice");
   await pick("to", "Kralupy nad Vltavou");
-  await expect(panel.locator(".kartoRouteTime")).toHaveText("18:00");
+  await expect(panel.locator(".kartoRouteTime")).toHaveText("18:00 min:s");
   await expect(panel.locator(".kartoRouteRides li")).toHaveCount(1);
   await expect(panel.locator(".kartoRouteRides")).toContainText("092");
   await expect(panel.locator(".kartoRouteRides")).toContainText("max. 145 km/h");
   await page.getByRole("button", { name: "Prohodit stanice" }).click();
   await expect(page.locator("input[data-route=from]")).toHaveValue("Kralupy nad Vltavou");
-  await expect(panel.locator(".kartoRouteTime")).toHaveText("18:00");
-  await page.getByRole("radio", { name: "Teoretická (T_raw-th)", exact: true }).click();
-  await expect(panel.locator(".kartoRouteMetric")).toContainText("T_raw-th");
+  await expect(panel.locator(".kartoRouteTime")).toHaveText("18:00 min:s");
+  await page.getByRole("radio", { name: "Teoretická", exact: true }).click();
+  await expect(panel.locator(".kartoRouteMetric")).toContainText("teoretická");
   await pick("to", "Nonexistent");
   await expect(panel).toContainText("se nepodařilo najít");
   await pick("from", "");

@@ -33,10 +33,10 @@ in the studio. Messages of the server are in English in both languages of the st
 |---|---|
 | **No data – put .coypu files into the Data/CZ folder** | The data folder contains no `.coypu` files. Check the line **Data folder:** on the **Lines** tab — is it the folder you expect? |
 | The line is not in the **Lines** table | The file does not end with `.coypu`, or it is outside the data folder. |
-| The line is in the table but not on the map | Its status is **invalid file** or **no Karto dataset (format v1)**; or **Show** is unticked; or its category is unticked under **Visible lines**. |
+| The line is in the table but not on the map | Its status is **invalid file** or **old format, save again in COYPU**; or **Show** is unticked; or its category is unticked under **Visible lines**. |
 | The line is drawn dashed grey | It has no results for the chosen scenario (**No data for the selected scenario** in the legend). Choose another vehicle, stopping pattern or speed profile, or give the line its **Own scenario**. |
 | A stopping pattern is struck through | The chosen vehicle has no results for it in the loaded files. |
-| **Max achieved speed** says **not in the COYPU file** | The scenario matrix was computed by an older COYPU. Run it again in a current COYPU and save the project. |
+| **Highest speed reached** says **not in the COYPU file** | The scenario matrix was computed by an older COYPU. Run it again in a current COYPU and save the project. |
 | A section shows **no data** | The file has no result for that section in the chosen scenario. |
 | Two lines do not meet in a common station | The stop names differ, or the stops are more than 300 m apart. Add an alias in `Data/CZ/_karto/stationOverrides.json` ([chapter 3](03-preparing-data.md#how-karto-joins-the-lines-into-a-network)). |
 | A basemap layer is greyed out with **layer not built (npm run basemap)** | The installed basemap does not contain the layer. |
@@ -52,7 +52,7 @@ The column **Note** of the **Lines** tab says why a file has the status **invali
 | `dataset does not match the schema: …` | The dataset lacks required data or has unexpected values. The note names the first problems. Save the project again in a current COYPU. |
 | `dataset schema … is newer than supported 1` | The file was saved by a newer COYPU than this Karto understands. Update Karto. |
 
-The status **no Karto dataset (format v1)** has the note `archive has no karto/dataset.json (COYPU format v1)`:
+The status **old format, save again in COYPU** has the note `archive has no karto/dataset.json (COYPU format v1)`:
 open the file in a current COYPU and save it.
 
 If `project.json` inside the file cannot be read, the file still loads and the warning says
@@ -64,7 +64,7 @@ If `project.json` inside the file cannot be read, the file still loads and the w
 |---|---|
 | `No Edge, Chrome or Chromium installation found for export` | Install Edge, Chrome or Chromium, or set the browser path ([chapter 10](10-configuration.md#which-browser-karto-uses)). |
 | `PNG would be … × … px, lower the resolution below … dpi` | The PNG would be larger than 16,000 pixels on its longer side. Choose a lower **PNG resolution** or a smaller **Paper**. |
-| **Travel time labels not placed:** and a number | Some travel times did not fit. Use a larger paper, a larger scale (**Fixed**), a lower **Level of detail**, or move the legend and insets. |
+| **Running time labels not placed:** and a number | Some running times did not fit. Use a larger paper, a larger scale (**Fixed**), a lower **Level of detail**, or move the legend and insets. |
 | **Inset … was not placed: …** | None of the inset's municipalities is in the data, or there is no room in its corner. Choose another corner or size, or switch the inset off. |
 | The status shows **Exporting…** for a long time | Large sheets at 600 dpi take long to render. The export gives up after two minutes; try a lower resolution. |
 
@@ -72,14 +72,14 @@ If `project.json` inside the file cannot be read, the file still loads and the w
 
 | Problem | Solution |
 |---|---|
-| **Size exceeds the recommended limit of 1500 kB** | Untick **Include detailed geometry (LOD 3)** or **Include municipality borders**, choose **Fixed scenario**, or tick fewer speed profiles. You can still export; the limit is a recommendation. |
+| **Size … kB exceeds the recommended limit of 1,500 kB.** | Untick **Include detailed geometry (level of detail 3)** or **Include municipality borders**, choose **Fixed scenario**, or tick fewer speed profiles. You can still export; the limit is a recommendation. |
 | `The embed runtime is not built yet, run: npm run build` | Only when running from the source code. Run `npm run build` in the `Code` folder, or start Karto through `Karto.cmd`/`karto.sh`, which builds it. |
 | **Copy code for Elementor** does nothing | Copy the content of `<file name>.elementor.html` from `Code/exports` with a text editor instead. |
 | The map does not appear on the WordPress page | Paste the whole code, including both `<script>` elements, into an **HTML** widget. A page without JavaScript shows only **This interactive map needs JavaScript.** |
 
 ## Lines tab
 
-- **Saving attributes failed: …** — Karto could not write `Data/CZ/_karto/lineAttributes.json`, for example
+- **The data of the line could not be saved: …** — Karto could not write `Data/CZ/_karto/lineAttributes.json`, for example
   because the data folder is read-only. The tick box returns to its previous state. Make the folder writable.
 - If `lineAttributes.json` contains an error, Karto names it in the **Warnings** box and treats all lines as
   non-electrified standard gauge until you fix or delete the file.
@@ -90,15 +90,16 @@ If `project.json` inside the file cannot be read, the file still loads and the w
 No. Release packages work offline. Only the first start from the source code downloads the dependencies.
 
 **Are the times on the map the same as in COYPU?**
-Yes. Karto shows the times COYPU stored, in the COYPU format `mm:ss` (seconds cut off, not rounded). It uses
-the unrounded values from `project.json` when they belong to the same matrix; the tooltip of **Scenarios
-ok/total** on the **Lines** tab tells you when that is the case. The **Travel times** tab shows the values
+Yes. Karto shows the times COYPU stored, on the map in the COYPU format `mm:ss`,
+in the studio with the unit `min:s` (seconds cut off, not rounded). It uses
+the unrounded values from `project.json` when they belong to the same matrix; the tooltip of **Scenarios with a result / total**
+on the **Lines** tab tells you when that is the case. The **Running times** tab shows the values
 in the same layout as COYPU for a direct comparison.
 
 **Why is the scheduled time of a run longer than the rounded sum of its sections?**
 The timetable rules of COYPU never let a section, or a run of sections with dwells, be shorter than its pure
 running time. When the run rounded once cannot hold that, the run is extended by the fewest rounding steps,
-and the **Travel times** tab says so.
+and the **Running times** tab says so.
 
 **Can I open a single `.coypu` file directly?**
 No. Karto always reads a whole folder. To look at a few files only, put them into their own folder and start

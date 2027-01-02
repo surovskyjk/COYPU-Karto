@@ -65,7 +65,7 @@ test("stores the electrified flag in _karto and shows it in the network view", a
   const checkbox = page.locator("input[data-attribute=electrified][data-line=synthetic010]");
   await expect(checkbox).not.toBeChecked();
   await checkbox.check();
-  await expect(page.locator(".studioToast")).toContainText("Atributy trati 010 uloženy");
+  await expect(page.locator(".studioToast")).toContainText("Údaje trati 010 uloženy");
   const stored = JSON.parse(readFileSync(join(host.dataFolder, "_karto/lineAttributes.json"), "utf8")) as { lines: Record<string, { electrified: boolean }> };
   expect(stored.lines["synthetic010"]?.electrified).toBe(true);
   const registry = JSON.parse(readFileSync(join(host.dataFolder, "_karto/fileRegistry.json"), "utf8")) as { files: Record<string, { firstSeenAt: string }> };

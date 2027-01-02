@@ -51,22 +51,24 @@ uvádí jako **Bez dat pro zvolený scénář**.
 
 ### Jízdní doba
 
-- **Jízdní řád (T_sch)** je jízdní doba podle jízdního řádu vypočtená podle pravidel jízdního řádu COYPU:
+- **Jízdní řád** (na mapách a v tisku **Jízdní řád (T_sch)**) je jízdní doba podle jízdního řádu vypočtená podle pravidel jízdního řádu COYPU:
   s přirážkou a krokem zaokrouhlení nastavenými v projektu COYPU každé trati. Celá jízda se zaokrouhluje
   jednou, takže se zaokrouhlení jednotlivých úseků nesčítá. Každá doba podle jízdního řádu je celým
   násobkem kroku zaokrouhlení a nikdy není kratší než teoretická doba.
-- **Teoretická (T_raw-th)** je čistá jízdní doba ze simulace COYPU.
+- **Teoretická** (na mapách a v tisku **Teoretická (T_raw-th)**) je čistá jízdní doba ze simulace COYPU.
 
 Legenda uvádí použité pravidlo, například **T_sch dle COYPU: přirážka 5 %, zaokrouhlení 0,5 min**. Pokud
 tratě používají různá nastavení COYPU, uvádí **T_sch dle nastavení COYPU jednotlivých tratí** a karta
 **Tratě** zobrazí upozornění.
 
-Časy se zobrazují jako v COYPU: `mm:ss`, minuty a celé sekundy. Sekundy se odříznou, nezaokrouhlují se,
-a minuty se nepřevádějí na hodiny (například `165:30`).
+Mapy, tisk a exportovaná webová mapa píší časy jako COYPU: `mm:ss`, minuty na dvě místa a celé sekundy, bez
+převodu na hodiny (například `03:30` nebo `165:30`). Studio píše tytéž časy s jednotkou, například
+`3:30 min:s`, a od jedné hodiny `2:45:30 h:min:s`. Sekundy se odříznou, nezaokrouhlují se.
+
 
 ### Směr
 
-**Směr** nabízí **Tam (rostoucí staničení)**, **Zpět** a **Oba směry**. Každý čas v mapě má šipku
+**Směr** nabízí **Tam, po staničení**, **Zpět, proti staničení** a **Oba směry**. Každý čas v mapě má šipku
 ukazující směr, pro který platí. Při volbě **Klasická simulace** je směr dán simulací a výběr je skrytý.
 
 ![Boční panel se scénářem Podle kategorie tratí: samostatné vozidlo, zastavování a rychlostní profil pro tratě TEN-T, celostátní dráhy, regionální dráhy a vlastní kategorii; mapa obarvená podle kategorie](../img/05-scenario-by-category.png)
@@ -119,7 +121,7 @@ tratěmi.
 ## Vrstvy
 
 Část **Vrstvy** zapíná a vypíná vrstvy podkladové mapy: **Státní hranice**, **Hranice krajů**, **Hranice
-okresů** (kreslí se od LOD 2), **Hranice obcí** (kreslí se od LOD 3), **Řeky** a **Dálnice**. Každá hranice
+okresů** (kreslí se od úrovně detailu 2), **Hranice obcí** (kreslí se od úrovně detailu 3), **Řeky** a **Dálnice**. Každá hranice
 se kreslí jen jednou, jako hranice nejvyšší úrovně, kterou tvoří.
 
 Podkladová mapa je součástí Karto: hranice ze správních jednotek ČÚZK INSPIRE (CC BY 4.0), řeky a dálnice

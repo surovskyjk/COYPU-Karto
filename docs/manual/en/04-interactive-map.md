@@ -6,7 +6,7 @@
 
 The studio has the same layout on every tab:
 
-- **Header** (dark bar at the top): the name of the application, the tabs **Map**, **Lines**, **Travel
+- **Header** (bar at the top): the name of the application, the tabs **Map**, **Lines**, **Running
   times**, **Print and export** and **HTML for web**, the search box, the coordinate system and the
   language.
 - **Side panel** (left): the view, the scenario, the display options, the basemap layers and the legend.
@@ -17,7 +17,7 @@ The studio has the same layout on every tab:
 Karto remembers the view, the scenario, the display options, the coordinate system and the language in
 `Code/config/karto.local.json`, so the studio opens the same way next time.
 
-![The Map tab zoomed in on line 092 with the hover card of the section Neratovice → Chlumín: length, both travel times, commercial speed and the highest speed reached](../img/04-map-controls.png)
+![The Map tab zoomed in on line 092 with the hover card of the section Neratovice → Chlumín: length, both running times, commercial speed and the highest speed reached](../img/04-map-controls.png)
 
 ## Moving around the map
 
@@ -28,7 +28,7 @@ Karto remembers the view, the scenario, the display options, the coordinate syst
 | Zoom out | Mouse wheel back, or pinch two fingers | **-** |
 | Show the whole network | Button **⤢** (**Whole network**) | **0** |
 | Show the whole of Czechia | Button **CZ** (**Whole Czechia**) | **9** |
-| Open or close the travel time between stations | Button **A–B** | **Esc** closes it |
+| Open or close the running time between stations | Button **A–B** | **Esc** closes it |
 
 The buttons **+** (**Zoom in**) and **−** (**Zoom out**) sit in the top-right corner together with **⤢**,
 **CZ** and **A–B**. Below them is the north arrow, which points to true north at the centre of the view.
@@ -43,13 +43,13 @@ Labels are placed again after every movement, so they may disappear for a moment
 
 What the map shows depends on the scale:
 
-| Level | Scale | Stations and travel times | Basemap |
+| Level | Scale | Stations and running times | Basemap |
 |---|---|---|---|
-| LOD 1 | 1 : 1 000 000 and smaller | main nodes and the travel times between them | state border, regional borders, main rivers, motorways |
-| LOD 2 | between 1 : 1 000 000 and 1 : 350 000 | adds the Sp stops and the times between them | adds district borders and longer rivers |
-| LOD 3 | 1 : 350 000 and larger | all Os stops and the times between neighbouring stops | adds municipality borders and further rivers |
+| 1 | 1 : 1 000 000 and smaller | main nodes and the running times between them | state border, regional borders, main rivers, motorways |
+| 2 | between 1 : 1 000 000 and 1 : 350 000 | adds the Sp stops and the times between them | adds district borders and longer rivers |
+| 3 | 1 : 350 000 and larger | all Os stops and the times between neighbouring stops | adds municipality borders and further rivers |
 
-At LOD 1 and 2 the time between two nodes includes the dwells at the stops in between. Each travel time has
+At levels of detail 1 and 2 the time between two nodes includes the dwells at the stops in between. Each running time has
 an arrow that shows the direction it applies to.
 
 The scale limits can be changed in the configuration (see [chapter 10](10-configuration.md)).
@@ -58,9 +58,9 @@ The scale limits can be changed in the configuration (see [chapter 10](10-config
 
 Point at an object on the map to see a card with its details.
 
-- **A section between two stops:** the line number and name, **Section** (from → to), **Length**, **Travel
-  time T_sch**, **Travel time T_raw-th**, **Commercial speed** (length divided by the timetable time) and
-  **Max achieved speed** from the COYPU simulation. The last line of the card names the vehicle, stopping
+- **A section between two stops:** the line number and name, **Section** (from → to), **Length**, **Running time by timetable**, **Running time theoretical**,
+**Commercial speed** (length divided by the timetable time) and
+  **Highest speed reached** from the COYPU simulation. The last line of the card names the vehicle, stopping
   pattern, speed profile and source of the times.
 - **A station:** the line or lines that serve it, **Municipality**, **Population** and, for each line, the
   stopping patterns (Os, Sp, Ex) that stop there.
@@ -71,16 +71,16 @@ A time shown as **no data** means that the file has no result for that section i
 
 ## Search
 
-1. Click the search box **Search line, station or municipality…** in the header.
+1. Click the search box **Search line, station or municipality** in the header.
 2. Type a line number, a station name or a municipality. Case and diacritics do not matter.
 3. Choose one of the results (at most eight) with the mouse, or with the arrow keys and **Enter**.
 
 Karto switches to the **Map** tab and zooms to the line, station or municipality. **Nothing found** means
 that no loaded line, station or municipality matches.
 
-## Travel time between stations (A–B)
+## Running time between stations (A–B)
 
-The tool **Travel time between stations** finds the fastest connection between two stations over the
+The tool **Running time between stations** finds the fastest connection between two stations over the
 loaded lines.
 
 1. Click the button **A–B** under the zoom buttons. A panel opens in the top-left corner of the map.
@@ -94,14 +94,14 @@ Instead of clicking, you can type a station name into **From** or **To** and pic
 Names that occur more than once are followed by the line numbers in parentheses. A third click on the map
 starts a new pair: the clicked station becomes **A** again.
 
-![The panel Travel time between stations with a connection from Praha hl. n. to Brno hl. n. over three lines, and the route highlighted on the map](../img/04-map-route-tool.png)
+![The panel Running time between stations with a connection from Praha hl. n. to Brno hl. n. over three lines, and the route highlighted on the map](../img/04-map-route-tool.png)
 
 The panel shows:
 
-- the travel time in the metric chosen in the side panel (**Timetable (T_sch)** or **Theoretical
-  (T_raw-th)**) in large digits, and the other metric below it;
+- the running time in the metric chosen in the side panel (**Timetable** or **Theoretical**)
+in large digits, and the other metric below it;
 - **Distance**, **Commercial speed** and **Changes**;
-- every ride of the connection: line number, from → to, travel time, **stops in between**, the highest speed
+- every ride of the connection: line number, from → to, running time, **stops in between**, the highest speed
   reached, and the vehicle, stopping pattern and speed profile of that line.
 
 How the connection is found:
@@ -122,7 +122,7 @@ Messages in the panel:
 
 ## The network map view
 
-At the top of the side panel, **View** switches between **Travel times** and **Network map**. The network
+At the top of the side panel, **View** switches between **Running times** and **Network map**. The network
 map draws the railway network in the style of the network map of the Czech railway timetable:
 
 - a white background, the state border as a light grey band and muted other layers;
@@ -133,7 +133,7 @@ map draws the railway network in the style of the network map of the Czech railw
 - stations as small circles with dark blue names, regional capitals in capital letters (PRAHA, BRNO …);
 - a legend that lists only the symbols that actually occur in the map.
 
-Tick **Show travel times** under **View** to add the travel times of the current scenario to the network
+Tick **Show running times** under **View** to add the running times of the current scenario to the network
 map. The scenario section then appears in the side panel.
 
 ![The network map view with main and secondary lines, electrified lines with ticks, orange line numbers, regional capitals in capital letters and the legend in the side panel](../img/04-map-network-view.png)

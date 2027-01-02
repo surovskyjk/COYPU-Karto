@@ -35,8 +35,8 @@ Klíče souboru `karto.config.json`:
 | `network.hubPopulationRank2` | `10000` | Počet obyvatel, od kterého je stanice **Uzlová stanice / zastavení Ex**. |
 | `network.uncategorizedAs` | `"regional"` | Kterou skupinu scénáře **Podle kategorie tratí** následují nezařazené tratě. |
 | `network.simplifyToleranceM` | `lod1: 150, lod2: 30, lod3: 4` | Generalizace geometrie tratí pro jednotlivé úrovně detailu, v metrech. |
-| `lod.lod1MinScaleDenominator` | `1000000` | Od tohoto měřítkového čísla výše mapa zobrazuje LOD 1. |
-| `lod.lod3MaxScaleDenominator` | `350000` | Do tohoto měřítkového čísla mapa zobrazuje LOD 3. |
+| `lod.lod1MinScaleDenominator` | `1000000` | Od tohoto měřítkového čísla výše mapa zobrazuje úroveň detailu 1. |
+| `lod.lod3MaxScaleDenominator` | `350000` | Do tohoto měřítkového čísla mapa zobrazuje úroveň detailu 3. |
 | `scenario` | jednotný, BEMU, Os, V150, tam, jízdní řád | Scénář při prvním spuštění. |
 | `display` | klasická modrá, pohled jízdní doby, všechny vrstvy zapnuté | Volby zobrazení při prvním spuštění. |
 | `export.htmlBudgetKb` | `1500` | Doporučený limit velikosti exportu HTML v kB. |

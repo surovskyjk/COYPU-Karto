@@ -35,10 +35,10 @@ The keys of `karto.config.json`:
 | `network.hubPopulationRank2` | `10000` | Population from which a station is a **Junction / Ex stop**. |
 | `network.uncategorizedAs` | `"regional"` | Which group of the scenario **By line category** uncategorised lines follow. |
 | `network.simplifyToleranceM` | `lod1: 150, lod2: 30, lod3: 4` | Simplification of the line geometry per level of detail, in metres. |
-| `lod.lod1MinScaleDenominator` | `1000000` | From this scale denominator up, the map shows LOD 1. |
-| `lod.lod3MaxScaleDenominator` | `350000` | Up to this scale denominator, the map shows LOD 3. |
+| `lod.lod1MinScaleDenominator` | `1000000` | From this scale denominator up, the map shows level of detail 1. |
+| `lod.lod3MaxScaleDenominator` | `350000` | Up to this scale denominator, the map shows level of detail 3. |
 | `scenario` | uniform, BEMU, Os, V150, forward, timetable | Scenario at the first start. |
-| `display` | classic blue, travel times view, all layers on | Display options at the first start. |
+| `display` | classic blue, running times view, all layers on | Display options at the first start. |
 | `export.htmlBudgetKb` | `1500` | Recommended size limit of the HTML export in kB. |
 
 Example `karto.local.json` that sets the author of the printed maps and an English studio:

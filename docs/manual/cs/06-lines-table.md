@@ -14,7 +14,7 @@ jednotlivou trať a k exportu seznamu do CSV.
 
 | Ovládací prvek | Co dělá |
 |---|---|
-| **Filtrovat číslo, název nebo soubor…** | Zobrazí jen řádky, jejichž číslo trati, název nebo název souboru obsahuje zadaný text. |
+| **Filtrovat číslo, název nebo soubor** | Zobrazí jen řádky, jejichž číslo trati, název nebo název souboru obsahuje zadaný text. |
 | **Kategorie** | Zobrazí jen tratě jedné kategorie (**vše** = bez filtru). |
 | **Elektrizace** | **vše**, **elektrizované** nebo **neelektrizované**. |
 | **Stav** | Zobrazí jen soubory s jedním stavem (viz [kapitolu 3](03-preparing-data.md#stav-souboru)). |
@@ -26,7 +26,7 @@ Pokud filtrům neodpovídá žádný řádek, tabulka zobrazí **Žádná trať 
 ## Sloupce
 
 Tabulka je širší než okno: posouvejte ji do stran. Sloupce **Zobrazit** a **Číslo** zůstávají na místě.
-Kliknutím na záhlaví sloupce podle něj seřadíte, dalším kliknutím pořadí obrátíte. Šipka ▲ nebo ▼ označuje
+Kliknutím na záhlaví sloupce podle něj seřadíte, dalším kliknutím pořadí obrátíte. Šipka ↑ nebo ↓ označuje
 sloupec, podle kterého je tabulka seřazena.
 
 | Sloupec | Obsah |
@@ -39,11 +39,11 @@ sloupec, podle kterého je tabulka seřazena.
 | **Zastávky Os/Sp/Ex** | Počet zastavení obsluhovaných jednotlivými způsoby zastavování. |
 | **Rychlostní profily** | Rychlostní profily s výsledky, například `V150, TTP`. |
 | **Vozidla** | Názvy vozidel v souboru. |
-| **Scénáře ok/celkem** | Buňky matice scénářů s platným výsledkem / všechny buňky. Popisek **Jízdní doby přesně podle COYPU (nezaokrouhlené hodnoty z project.json)** znamená, že se načetly nezaokrouhlené časy. |
+| **Scénáře s výsledkem / celkem** | Buňky matice scénářů s platným výsledkem / všechny buňky. Popisek **Jízdní doby přesně podle COYPU (nezaokrouhlené hodnoty z project.json)** znamená, že se načetly nezaokrouhlené časy. |
 | **Klasická simulace** | Rychlostní profil, způsob zastavování, směr a počet vozidel klasické simulace, například `V150 · Os · tam · vozidla: 2`. |
 | **Stav** | Stav souboru ([kapitola 3](03-preparing-data.md#stav-souboru)). |
 | **Vlastní scénář** | Scénář jen pro tuto trať (viz níže). |
-| **Soubor** | Název souboru, velikost a verze COYPU. Popisek navíc uvádí název projektu, **Zdrojový CRS** a **Změna souboru**. |
+| **Soubor** | Název souboru, velikost a verze COYPU. Popisek navíc uvádí název projektu, **Souřadnicový systém souboru** a **Změna souboru**. |
 | **Přidáno** | Kdy Karto soubor poprvé zaznamenalo. |
 | **Změna dat** | Kdy se dataset Karto v souboru naposledy změnil. |
 | **Uloženo v COYPU** | Kdy COYPU dataset uložilo. |
@@ -65,7 +65,7 @@ Soubory COYPU neuvádějí, zda je trať elektrizovaná nebo úzkorozchodná. Na
 3. Zaškrtněte nebo zrušte zaškrtnutí pole **Úzkorozchodná**.
 
 Každá změna se okamžitě uloží do souboru `Data/CZ/_karto/lineAttributes.json` a zobrazí se zpráva
-**Atributy trati … uloženy**. Mapa, legenda i náhled tisku se překreslí. Trať bez nastavení je
+**Údaje trati … uloženy**. Mapa, legenda i náhled tisku se překreslí. Trať bez nastavení je
 neelektrizovaná a normálního rozchodu.
 
 Elektrizaci používá pohled síťové mapy (příčné čárky), barvy tratí **Podle elektrizace**, informační karta

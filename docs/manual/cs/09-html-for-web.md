@@ -24,7 +24,7 @@ informační karty, legendu a, pokud to povolíte, i ovládání scénáře.
 
 ## Nastavení exportu
 
-![Karta HTML pro web: název souborů, nadpis, výška mapy, ovládání v mapě, volby podrobnosti, rychlostní profily, tabulka velikostí, tlačítka Vygenerovat HTML a Zkopírovat kód pro Elementor, vygenerovaný kód a náhled exportované mapy](../img/09-html-export.png)
+![Karta HTML pro web: název souborů, nadpis, výška mapy, ovládání v mapě, volby podrobnosti, rychlostní profily, tabulka velikostí, tlačítka Vytvořit HTML a Zkopírovat kód pro Elementor, vygenerovaný kód a náhled exportované mapy](../img/09-html-export.png)
 
 Exportovaná mapa zobrazuje pohled, scénář, volby zobrazení a vrstvy zvolené v bočním panelu, a to v jazyce
 studia. Přímo na kartě nastavíte:
@@ -35,7 +35,7 @@ studia. Přímo na kartě nastavíte:
 | **Nadpis** | Nadpis v horní části bočního panelu exportované mapy a název samostatné stránky. | prázdné |
 | **Výška mapy** | Výška mapy na stránce jako číslo s jednotkou `px`, `vh`, `rem`, `em` nebo `%`, například `600px`. Jiná hodnota se nahradí výchozí. Mapa je vždy vysoká nejméně 420 px. | `80vh` |
 | **Ovládání v mapě** | **Plné ovládání**: návštěvníci dostanou stejný boční panel jako ve studiu (pohled, scénář, zobrazení, vrstvy). **Pevný scénář**: návštěvníci vidí jen legendu a mapa ukazuje vámi zvolený scénář. | **Plné ovládání** |
-| **Zahrnout podrobnou geometrii (LOD 3)** | Přidá podrobnosti potřebné pro úroveň detailu 3 (všechna zastavení Os). | zapnuto |
+| **Zahrnout podrobnou geometrii (úroveň detailu 3)** | Přidá podrobnosti potřebné pro úroveň detailu 3 (všechna zastavení Os). | zapnuto |
 | **Zahrnout hranice obcí** | Přidá vrstvu hranic obcí. Soubor se tím výrazně zvětší. Ostatní vrstvy podkladové mapy jsou zahrnuty vždy. | vypnuto |
 | **Rychlostní profil** | Rychlostní profily, které si návštěvníci mohou zvolit. | profily použité v aktuálním scénáři |
 | **Převzít výřez z mapy** | Použije aktuální zobrazení karty **Mapa** jako výchozí zobrazení exportované mapy. | celá síť |
@@ -44,12 +44,12 @@ Tabulka pod nastavením ukazuje velikost jednotlivých částí — **Program ma
 mapa**, **Záložní písmo** — a celkovou **Velikost** a aktualizuje se po každé změně. Pokud celková velikost
 přesáhne doporučený limit, objeví se upozornění **Velikost přesahuje doporučený limit 1500 kB**. Limit je
 hodnota `export.htmlBudgetKb` v konfiguraci. Soubor zmenšíte, když zrušíte zaškrtnutí **Zahrnout podrobnou
-geometrii (LOD 3)**, zvolíte **Pevný scénář** nebo zaškrtnete méně rychlostních profilů.
+geometrii (úroveň detailu 3)**, zvolíte **Pevný scénář** nebo zaškrtnete méně rychlostních profilů.
 
 ## Vygenerování HTML
 
 1. Nastavte boční panel a nastavení exportu.
-2. Klikněte na **Vygenerovat HTML**.
+2. Klikněte na **Vytvořit HTML**.
 
 Karto zapíše do složky `Code/exports` tři soubory:
 
@@ -66,7 +66,7 @@ stránka v náhledu vpravo.
 
 ## Vložení mapy do stránky WordPressu s Elementorem
 
-1. Na kartě **HTML pro web** klikněte na **Vygenerovat HTML**.
+1. Na kartě **HTML pro web** klikněte na **Vytvořit HTML**.
 2. Klikněte na **Zkopírovat kód pro Elementor**. Zobrazí se zpráva **Zkopírováno do schránky**.
 3. Ve WordPressu otevřete stránku v editoru Elementor.
 4. Přidejte widget **HTML** na místo, kde má mapa být.
