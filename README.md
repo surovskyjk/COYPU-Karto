@@ -1,5 +1,9 @@
 # COYPU Karto
 
+**In development.** COYPU Karto is still in development. Functions, files and results may change. A qualified person must check the results before they are used.
+
+**Ve vývoji.** COYPU Karto je stále ve vývoji. Funkce, soubory i výsledky se mohou změnit. Výsledky musí před použitím zkontrolovat kvalifikovaná osoba.
+
 COYPU Karto vytváří kartografické mapy jízdních dob na české železniční síti z projektů [COYPU](https://github.com/surovskyjk/COYPU). Výstupem je interaktivní mapa v lokální aplikaci, vektorové PDF, PNG ve vysokém rozlišení a samostatná HTML mapa pro vložení do WordPressu (Elementor).
 
 COYPU Karto builds cartographic travel time maps of the Czech railway network from COYPU projects: an interactive local application, vector PDF, high-DPI PNG and a self-contained HTML map for WordPress (Elementor).

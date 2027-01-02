@@ -9,6 +9,7 @@ Unchanged copies from https://github.com/surovskyjk/COYPU_UI, manual version **1
 | `icons/` | `icons/`, only the icons Karto uses |
 | `logo/window.svg`, `logo/windowOnDark.svg` | `logo/icon-window/karto.svg`, `logo/icon-window-on-dark/karto.svg` |
 | `logo/small.svg` | `logo/icon-small/karto.svg` |
+| `logo/head.svg`, `logo/headOnDark.svg` | `logo/mark/head.svg`, `logo/mark/head-on-dark.svg`, for the About window |
 | `LICENSE` | `LICENSE` (MIT) |
 
 These values belong to the interface of the studio. The maps, the print and the exported web map have their own style in `src/core/render/styles.ts` and `src/viewer/uiTheme.ts`.

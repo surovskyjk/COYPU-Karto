@@ -1,6 +1,7 @@
 // End to end tests of the studio: map, LOD, hover inspector, search, metric toggle, composite view per line category, choices limited to the data and lines overview
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { kartoVersion } from "../../src/host/version.ts";
 import { startHost } from "./hostProcess.ts";
 import type { RunningHost } from "./hostProcess.ts";
 
@@ -114,4 +115,21 @@ test("keeps every control of the header inside a narrow window, as at 200 % scal
     expect(outside, `${width} px`).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
+});
+
+test("shows the version with its development label and the About window only on request", async ({ page }) => {
+  await openStudio(page);
+  const about = page.getByRole("dialog", { name: "O aplikaci" });
+  await expect(about).toBeHidden();
+  const version = page.getByRole("button", { name: `${kartoVersion} · Ve vývoji` });
+  await page.setViewportSize({ width: 960, height: 540 });
+  await version.click();
+  await expect(about).toContainText(`Verze ${kartoVersion}`);
+  await expect(about).toContainText("Ve vývoji. COYPU Karto je stále ve vývoji. Funkce, soubory i výsledky se mohou změnit. Výsledky musí před použitím zkontrolovat kvalifikovaná osoba.");
+  const box = await about.boundingBox();
+  expect(box?.y).toBeGreaterThanOrEqual(0);
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(540);
+  await page.keyboard.press("Escape");
+  await expect(about).toBeHidden();
+  await expect(version).toBeFocused();
 });

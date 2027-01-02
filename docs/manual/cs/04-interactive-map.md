@@ -17,6 +17,9 @@ Studio má na všech kartách stejné rozvržení:
 Karto si pamatuje pohled, scénář, volby zobrazení, souřadnicový systém a jazyk v souboru
 `Code/config/karto.local.json`, takže se studio příště otevře ve stejném stavu.
 
+Vedle názvu v záhlaví je číslo verze s označením **Ve vývoji**. Kliknutím na ně otevřete okno
+**O aplikaci**.
+
 ![Karta Mapa přiblížená na trať 092 s informační kartou úseku Neratovice → Chlumín: délka, obě jízdní doby, cestovní rychlost a nejvyšší dosažená rychlost](../img/04-map-controls.png)
 
 ## Pohyb po mapě

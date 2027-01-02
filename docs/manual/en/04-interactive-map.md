@@ -17,6 +17,9 @@ The studio has the same layout on every tab:
 Karto remembers the view, the scenario, the display options, the coordinate system and the language in
 `Code/config/karto.local.json`, so the studio opens the same way next time.
 
+Beside the name in the header stands the version number with the label **In development**. Click it to open
+the **About** window.
+
 ![The Map tab zoomed in on line 092 with the hover card of the section Neratovice → Chlumín: length, both travel times, commercial speed and the highest speed reached](../img/04-map-controls.png)
 
 ## Moving around the map

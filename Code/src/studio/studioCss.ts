@@ -1,4 +1,6 @@
 // Studio layout stylesheet, colours and font only from the COYPU values: header with tabs, scenario sidebar and the work areas of each tab
+import headLogo from "../../assets/coypu/logo/head.svg?url";
+import headLogoOnDark from "../../assets/coypu/logo/headOnDark.svg?url";
 import windowLogo from "../../assets/coypu/logo/window.svg?url";
 import windowLogoOnDark from "../../assets/coypu/logo/windowOnDark.svg?url";
 import { studioUiVariables, uiTokens } from "../viewer/uiTheme.ts";
@@ -14,6 +16,25 @@ html,body{margin:0;height:100%;background:${uiTokens.panel};color:${uiTokens.ink
 :root[data-theme="dark"] .studioBrandLogo{background-image:url("${windowLogoOnDark}")}
 .studioBrandName{font-size:var(--size-title)}
 .studioBrandName b{font-weight:600}
+.studioVersion{height:28px;padding:0 6px;border:0;border-radius:var(--radius-control);background:transparent;color:var(--ink-soft);font:400 var(--size-note) ${uiTokens.font};white-space:nowrap;cursor:pointer}
+.studioVersion:hover{background:var(--hover);color:var(--ink)}
+.studioVersion:focus-visible,.studioAbout a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.studioAbout{box-sizing:border-box;width:min(480px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:20px 24px;border:1px solid var(--line-strong);border-radius:var(--radius-floating);background:var(--surface);color:var(--ink);font-size:var(--size-text);line-height:1.5}
+.studioAbout p{margin:12px 0 0}
+.studioAboutTitle{margin:0 0 16px;font-size:var(--size-title);font-weight:600}
+.studioAboutHead{display:flex;gap:24px;align-items:flex-start}
+.studioAboutLogo{width:120px;height:120px;flex:none;background:url("${headLogo}") center/contain no-repeat}
+:root[data-theme="dark"] .studioAboutLogo{background-image:url("${headLogoOnDark}")}
+.studioAboutName{font-size:var(--size-heading)}
+.studioAboutName b{font-weight:600}
+.studioAboutSoft{color:var(--ink-soft)}
+.studioAboutLetters{display:grid;grid-template-columns:20px 1fr;margin:10px 0 0}
+.studioAboutLetters dt{font-weight:600}
+.studioAboutLetters dd{margin:0}
+.studioAbout .studioAboutVersion{font-weight:600}
+.studioAboutFoot{display:flex;align-items:center;gap:16px;margin-top:16px}
+.studioAboutFoot a{color:var(--accent)}
+.studioAboutFoot .studioButton{margin:0 0 0 auto}
 .studioBrandSub{font-size:var(--size-note);color:var(--ink-soft)}
 .studioTabs{display:flex;height:100%}
 .studioTab{white-space:nowrap;border:0;background:transparent;color:var(--ink-soft);font:400 13px ${uiTokens.font};padding:3px 14px 0;cursor:pointer;border-bottom:3px solid transparent}
