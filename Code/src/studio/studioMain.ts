@@ -21,6 +21,7 @@ import { buildLegendView } from "../viewer/legendView.ts";
 import { MapView } from "../viewer/mapView.ts";
 import { buildSearchBox } from "../viewer/searchBox.ts";
 import { viewerCss } from "../viewer/viewerCss.ts";
+import { buildVersionButton } from "./aboutWindow.ts";
 import { LinesTable } from "./linesTable.ts";
 import type { LinesTableContext } from "./linesTable.ts";
 import { studioCss } from "./studioCss.ts";
@@ -155,7 +156,7 @@ class Studio {
     const crsSelect = selectBox(this.state.crsOptions.map((option): [string, string] => [option.code, `${option.code} · ${option.name}`]), this.state.config.crsCode, (value) => void this.changeCrs(value));
     crsSelect.title = t("fieldCrs");
     const header = h("header", { className: "studioHeader" }, [
-      h("div", { className: "studioBrand" }, [h("span", { className: "studioBrandLogo" }), h("span", { className: "studioBrandName" }, [h("b", { text: "COYPU" }), " Karto"]), h("span", { className: "studioBrandSub", text: t("appSubtitle") })]),
+      h("div", { className: "studioBrand" }, [h("span", { className: "studioBrandLogo" }), h("span", { className: "studioBrandName" }, [h("b", { text: "COYPU" }), " Karto"]), buildVersionButton(this.translator.language, this.state.version, root), h("span", { className: "studioBrandSub", text: t("appSubtitle") })]),
       tabs,
       h("div", { className: "studioHeaderRight" }, [buildSearchBox(this.translator, () => this.searchIndex, (entry) => { this.showTab("map"); this.mapView.zoomToBbox(entry.bbox); }), crsSelect, languageSelect]),
     ]);
