@@ -22,8 +22,15 @@ html,body{margin:0;height:100%;background:${uiTokens.panel};color:${uiTokens.ink
 .studioTab:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
 .studioHeaderRight{margin-left:auto;min-width:0;display:flex;align-items:center;gap:10px}
 .studioHeaderRight .kartoSearch{width:300px;flex:0 1 auto;min-width:150px}
-.studioHeaderRight .kartoSelect{width:auto;height:28px;min-width:92px}
-@media (max-width:1500px){.studioBrandSub{display:none}}
+.studioHeaderRight .kartoSelect{width:auto;height:28px;flex:none}
+@media (max-width:1560px){.studioBrandSub{display:none}}
+@media (max-width:1279px){
+.studioHeader{flex-wrap:wrap;height:auto;gap:0 12px}
+.studioTabs{height:40px}
+.studioHeaderRight{flex:1 0 100%;padding-bottom:8px}
+.studioHeaderRight .kartoSearch{flex:1 1 230px;width:auto}
+}
+@media (max-width:700px){.studioBrandName{display:none}}
 .studioBody{display:grid;grid-template-columns:310px minmax(0,1fr);min-height:0}
 .studioSide{background:${uiTokens.panel};border-right:1px solid ${uiTokens.panelRule};overflow:auto;padding:12px 14px}
 .studioMain{position:relative;min-width:0;min-height:0;background:var(--surface)}

@@ -99,3 +99,19 @@ test("assigns and filters TEN-T, national, regional and user-defined lines separ
   await side.locator('input[data-category="tent"]').check();
   await expect(page.locator(".kartoLegend")).toContainText("Tratě TEN-T");
 });
+
+test("keeps every control of the header inside a narrow window, as at 200 % scaling", async ({ page }) => {
+  await openStudio(page);
+  for (const width of [1280, 1100, 960, 800]) {
+    await page.setViewportSize({ width, height: 540 });
+    const outside = await page.evaluate(() => {
+      const header = (document.querySelector(".studioHeader") as HTMLElement).getBoundingClientRect();
+      return Array.from(document.querySelectorAll(".studioHeader button, .studioHeader select, .studioHeader input")).filter((control) => {
+        const box = control.getBoundingClientRect();
+        return box.left < 0 || box.right > window.innerWidth || box.bottom > header.bottom;
+      }).length;
+    });
+    expect(outside, `${width} px`).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});
